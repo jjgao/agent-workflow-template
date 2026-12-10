@@ -200,6 +200,12 @@ function checkGitPush(args, ctx, gitDir) {
     positional.push(a);
   }
   if (positional.length && positional[0] !== PUSH_REMOTE) return deny(`push only to the ${PUSH_REMOTE} remote, not "${positional[0]}"`);
+  // A bare push takes its remote from config, which other commands can set (git fetch --set-upstream <url>), so look it up.
+  if (!positional.length) {
+    let remote = '';
+    try { remote = ctx.pushRemote(gitDir, ctx.currentBranch(gitDir) || ''); } catch { /* denied below */ }
+    if (remote !== PUSH_REMOTE) return deny(`this branch pushes to "${remote || 'an unknown remote'}"; push with git push ${PUSH_REMOTE} claude/*`);
+  }
   if (positional.some((p) => UNSAFE_REF.test(p))) return deny('write the remote and branch literally in git push, so the guard can check them');
   const refspecs = positional.slice(1);
   const implicit = !refspecs.length || refspecs.some((s) => /^(HEAD|@)(:|$)/.test(s));
@@ -253,17 +259,23 @@ function checkGit(args, ctx, env = []) {
     return deny('don\'t add or change git remotes; a push target change goes through a reviewed PR (AGENTS.md: Never)');
   }
   if (sub === 'config') {
+    // Drop the values of options that take one, so a value such as --comment --get isn't read as a flag.
+    const cfg = [];
+    for (let j = 0; j < rest.length; j++) {
+      if (['--comment', '-f', '--file', '--blob', '--default', '--type'].includes(rest[j])) { j++; continue; }
+      cfg.push(rest[j]);
+    }
     // Renaming or removing a section, or editing the file, can create or drop a protected key without naming it
     // (git config x.pushurl <url> && git config --rename-section x remote.origin). git takes option prefixes.
     const sectionEdit = (o) => /^-[lz]*e[lz]*$/.test(o) || (o.length >= 4 && '--edit'.startsWith(o))
       || (o.length >= 5 && ['--rename-section', '--remove-section'].some((f) => f.startsWith(o)));
-    if (rest.some((a) => sectionEdit(a.split('=')[0])) || ['edit', 'rename-section', 'remove-section'].includes(rest.find((a) => !a.startsWith('-')))) {
+    if (cfg.some((a) => sectionEdit(a.split('=')[0])) || ['edit', 'rename-section', 'remove-section'].includes(cfg.find((a) => !a.startsWith('-')))) {
       return deny('don\'t rename, remove or edit git config sections; a config change goes through a reviewed PR');
     }
-    const readOnly = rest.some((a) => /^(--get|--get-all|--get-regexp|-l|--list)$/.test(a));
-    const keyIdx = rest.findIndex((a) => !a.startsWith('-') && PROTECTED_CONFIG.test(a));
-    if (!readOnly && keyIdx !== -1 && (keyIdx + 1 < rest.length || rest.some((a) => /^--(unset|add|replace-all)/.test(a)) || rest[0] === 'unset')) {
-      return deny(`don't change git ${rest[keyIdx]} (AGENTS.md: Commits, Never)`);
+    const readOnly = cfg.some((a) => /^(--get|--get-all|--get-regexp|-l|--list)$/.test(a)) || ['get', 'list'].includes(cfg[0]);
+    const keyIdx = cfg.findIndex((a) => !a.startsWith('-') && PROTECTED_CONFIG.test(a));
+    if (!readOnly && keyIdx !== -1 && (keyIdx + 1 < cfg.length || cfg.some((a) => /^--(unset|add|replace-all)/.test(a)) || cfg[0] === 'unset')) {
+      return deny(`don't change git ${cfg[keyIdx]} (AGENTS.md: Commits, Never)`);
     }
   }
   return null;
@@ -520,6 +532,13 @@ function defaultContext(cwd) {
       try {
         return execFileSync('git', ['-C', dir || cwd, 'rev-parse', '--abbrev-ref', 'HEAD'], { encoding: 'utf8', timeout: 15000 }).trim();
       } catch { return ''; }
+    },
+    // The remote a bare `git push` would use: branch.<b>.pushRemote, remote.pushDefault, branch.<b>.remote, else origin.
+    pushRemote: (dir, branch) => {
+      const get = (key) => {
+        try { return execFileSync('git', ['-C', dir || cwd, 'config', '--get', key], { encoding: 'utf8', timeout: 15000, stdio: ['ignore', 'pipe', 'ignore'] }).trim(); } catch { return ''; }
+      };
+      return get(`branch.${branch}.pushRemote`) || get('remote.pushDefault') || get(`branch.${branch}.remote`) || 'origin';
     },
     fetchPost: (endpoint) => JSON.parse(execFileSync('gh', ['api', endpoint, '--jq', '{body: (.body // ""), login: .user.login}'],
       { encoding: 'utf8', timeout: 15000 })),

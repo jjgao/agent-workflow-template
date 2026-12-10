@@ -19,6 +19,7 @@ const ctx = {
   fetchPost: (e) => { if (!(e in bodies)) throw new Error('404'); return { body: bodies[e], login: e.endsWith('/5') ? 'outsider' : 'me' }; },
   ownLogin: () => 'me',
   originRepo: () => 'o/r',
+  pushRemote: () => 'origin',
 };
 const d = (cmd, c = ctx) => decide(cmd, c)?.decision ?? 'pass';
 
@@ -257,13 +258,17 @@ test('git remotes: no new push targets', () => {
     'git config --rename-section x remote.origin', 'git config --ren x remote.origin', 'git config --remove-section remote.origin',
     'git config rename-section x remote.origin', 'git config remove-section x', 'git config -e', 'git config --edit',
     'git -c core.editor=/tmp/e config --ed', 'git config edit', 'git config --file .git/config --rename-section x remote.origin',
-    'git config unset remote.origin.pushurl']) {
+    'git config unset remote.origin.pushurl',
+    // option values that look like read-only flags
+    'git config --comment --get remote.origin.pushurl https://example.com/x.git', 'git config --comment -l remote.origin.url x',
+    'git config -f --list remote.origin.url x']) {
     assert.equal(d(cmd), 'deny', cmd);
   }
   for (const cmd of ['git remote -v', 'git remote get-url origin', 'git push origin claude/x', 'git config --get core.hooksPath',
     'git push --re origin claude/x' /* ambiguous prefix (--repo, --recurse-submodules): git rejects it */,
     'git subtree split --prefix=x', 'git log --grep send-pack', 'git config x.pushurl https://example.com/x.git' /* harmless alone */,
-    'git config --get-regexp remote', 'git config --list', 'git config get remote.origin.url', 'git config --replace-all x.y z']) {
+    'git config --get-regexp remote', 'git config --list', 'git config get remote.origin.url', 'git config --replace-all x.y z', 'git config get remote.origin.url --default x',
+    'git config --file .git/config --get remote.origin.url', 'git config list']) {
     assert.equal(d(cmd), 'pass', cmd);
   }
 });
@@ -312,4 +317,14 @@ test('MCP: origin parsing and the settings matcher', () => {
     assert.ok(matcher.test(t), t);
     assert.notEqual(decideMcp(t, {}, ctx), null, t);
   }
+});
+
+test('bare git push follows the configured push remote', () => {
+  // git fetch --set-upstream <url> can set branch.<b>.remote to a URL without git config
+  const at = (remote) => ({ ...ctx, pushRemote: () => remote });
+  assert.equal(d('git push', at('https://example.com/x.git')), 'deny');
+  assert.equal(d('git push -u', at('evil')), 'deny');
+  assert.equal(d('git push', { ...ctx, pushRemote: () => { throw new Error('git failed'); } }), 'deny');
+  assert.equal(d('git push', at('origin')), 'pass');
+  assert.equal(d('git push origin claude/x', at('https://example.com/x.git')), 'pass'); // explicit remote is checked by name
 });
