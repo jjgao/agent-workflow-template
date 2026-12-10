@@ -1,0 +1,5 @@
+# Maintainers: GitHub logins whose comments, issues and labels agents may act on.
+# Read from main only (see Trust in AGENTS.md). One login per line; # starts a comment.
+# TEMPLATE: replace the placeholders below with real logins before merging to main.
+<maintainer-login-1>
+<maintainer-login-2>
