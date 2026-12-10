@@ -3,6 +3,10 @@
 // It matches command patterns, so it is a speed bump against mistakes and injection, not a security boundary.
 // Known gaps, inherent to pattern matching: commands run by other interpreters (python -c, node -e),
 // commands named through variables ($GH), find -exec, process substitution, git aliases already in config,
+// pushes run in another repository (git -C, --git-dir, GIT_DIR, a fresh clone) whose origin is elsewhere,
+// config keys that run a command other than those in PROTECTED_CONFIG (core.pager, credential.helper, ...),
+// edits to .git/config made without git config (shell redirection, or the Write and Edit tools, which this
+// hook doesn't see),
 // and shell syntax this tokenizer doesn't model. Four review rounds kept finding new forms; the ruleset on
 // main is the real backstop for pushes. Add a regression test for each bypass found in practice.
 // Decisions: "deny" blocks, "ask" raises a permission prompt, null leaves the normal permission flow.
@@ -189,11 +193,19 @@ function checkGitPush(args, ctx, gitDir) {
     const a = args[i];
     if (isForbiddenPushOption(a)) return deny(`git push ${a} is not allowed (AGENTS.md: Never)`);
     if (['-o', '--push-option', '--receive-pack', '--exec'].includes(a)) { i++; continue; }
-    if (a.split('=')[0] === '--repo') return deny('git push --repo is not allowed; push to origin');
+    const name = a.split('=')[0];
+    // git accepts any unambiguous prefix of a long option, down to --rep
+    if (name.length >= 5 && '--repo'.startsWith(name)) return deny('git push --repo is not allowed; push to origin');
     if (a.startsWith('-')) continue;
     positional.push(a);
   }
   if (positional.length && positional[0] !== PUSH_REMOTE) return deny(`push only to the ${PUSH_REMOTE} remote, not "${positional[0]}"`);
+  // A bare push takes its remote from config, which other commands can set (git fetch --set-upstream <url>), so look it up.
+  if (!positional.length) {
+    let remote = '';
+    try { remote = ctx.pushRemote(gitDir, ctx.currentBranch(gitDir) || ''); } catch { /* denied below */ }
+    if (remote !== PUSH_REMOTE) return deny(`this branch pushes to "${remote || 'an unknown remote'}"; push with git push ${PUSH_REMOTE} claude/*`);
+  }
   if (positional.some((p) => UNSAFE_REF.test(p))) return deny('write the remote and branch literally in git push, so the guard can check them');
   const refspecs = positional.slice(1);
   const implicit = !refspecs.length || refspecs.some((s) => /^(HEAD|@)(:|$)/.test(s));
@@ -215,8 +227,10 @@ function checkGitPush(args, ctx, gitDir) {
   return tagPush ? ask('a tag needs a maintainer\'s request for it in the session (AGENTS.md: Never)') : null;
 }
 
-// Config keys an agent must not set: identity, aliases (which can hide a push), push targets.
-const PROTECTED_CONFIG = /^(user\.|alias\.|core\.(hookspath|sshcommand)$|push\.default$|remote\.[^.]+\.(push|mirror|url|pushurl)$|url\.)/i;
+// Config keys an agent must not set: identity, aliases (which can hide a push), push targets (including the
+// ones a bare `git push` reads, which may hold a URL), includes (which can set any of these from a file),
+// and the hook, ssh and fsmonitor commands. Other command-running keys are a known gap (header).
+const PROTECTED_CONFIG = /^(user\.|alias\.|include\.path$|includeif\..+\.path$|core\.(hookspath|sshcommand|fsmonitor)$|push\.default$|remote\.pushdefault$|remote\.[^.]+\.(push|mirror|url|pushurl)$|branch\..+\.(remote|pushremote)$|url\.)/i;
 
 function checkGit(args, ctx, env = []) {
   if (env.some((a) => /^GIT_CONFIG/.test(a))) return deny('set git config through files reviewed in a PR, not GIT_CONFIG_* variables');
@@ -237,14 +251,31 @@ function checkGit(args, ctx, env = []) {
   const sub = args[i];
   const rest = args.slice(i + 1);
   if (sub === 'push') return checkGitPush(rest, ctx, gitDir);
+  // Other ways to push that skip checkGitPush's remote, branch and force checks; use git push origin claude/*.
+  if (sub === 'send-pack' || sub === 'http-push' || (sub === 'subtree' && rest.includes('push'))) {
+    return deny(`git ${sub === 'subtree' ? 'subtree push' : sub} is not allowed; push with git push origin claude/*`);
+  }
   if (sub === 'remote' && rest.some((a) => ['add', 'set-url', 'rename'].includes(a))) {
     return deny('don\'t add or change git remotes; a push target change goes through a reviewed PR (AGENTS.md: Never)');
   }
   if (sub === 'config') {
-    const readOnly = rest.some((a) => /^(--get|--get-all|--get-regexp|-l|--list)$/.test(a));
-    const keyIdx = rest.findIndex((a) => !a.startsWith('-') && PROTECTED_CONFIG.test(a));
-    if (!readOnly && keyIdx !== -1 && (keyIdx + 1 < rest.length || rest.some((a) => /^--(unset|add|replace-all)/.test(a)))) {
-      return deny(`don't change git ${rest[keyIdx]} (AGENTS.md: Commits, Never)`);
+    // Drop the values of options that take one, so a value such as --comment --get isn't read as a flag.
+    const cfg = [];
+    for (let j = 0; j < rest.length; j++) {
+      if (['--comment', '-f', '--file', '--blob', '--default', '--type'].includes(rest[j])) { j++; continue; }
+      cfg.push(rest[j]);
+    }
+    // Renaming or removing a section, or editing the file, can create or drop a protected key without naming it
+    // (git config x.pushurl <url> && git config --rename-section x remote.origin). git takes option prefixes.
+    const sectionEdit = (o) => /^-[A-Za-z]*e/.test(o) || (o.length >= 4 && '--edit'.startsWith(o))
+      || (o.length >= 5 && ['--rename-section', '--remove-section'].some((f) => f.startsWith(o)));
+    if (cfg.some((a) => sectionEdit(a.split('=')[0])) || ['edit', 'rename-section', 'remove-section'].includes(cfg.find((a) => !a.startsWith('-')))) {
+      return deny('don\'t rename, remove or edit git config sections; a config change goes through a reviewed PR');
+    }
+    const readOnly = cfg.some((a) => /^(--get|--get-all|--get-regexp|-l|--list)$/.test(a)) || ['get', 'list'].includes(cfg[0]);
+    const keyIdx = cfg.findIndex((a) => !a.startsWith('-') && PROTECTED_CONFIG.test(a));
+    if (!readOnly && keyIdx !== -1 && (keyIdx + 1 < cfg.length || cfg.some((a) => /^--(uns|add|replace-all)/.test(a)) || cfg.find((a) => !a.startsWith('-')) === 'unset')) {
+      return deny(`don't change git ${cfg[keyIdx]} (AGENTS.md: Commits, Never)`);
     }
   }
   return null;
@@ -458,7 +489,11 @@ export function decide(command, ctx, depth = 0) {
 // GitHub MCP tools (matcher in .claude/settings.json) bypass the Bash checks, so they get the same
 // allowlist: reads pass; writes pass only where the Bash guard would allow the equivalent gh api call.
 const MCP_READ = /^(get|list|search)_/;
-const MCP_PASS = new Set(['create_issue', 'add_issue_comment', 'create_pull_request', 'update_pull_request_branch']);
+const MCP_PASS = new Set(['create_issue', 'add_issue_comment', 'create_pull_request']);
+// Parses owner/repo from a GitHub remote URL (https, ssh, or a cloud session's git proxy, .../git/<owner>/<repo>),
+// lowercased; '' if it is none of these, and MCP file and branch writes are then denied.
+export const repoFromUrl = (url) =>
+  (String(url).trim().match(/(?:github\.com(?::443)?[:/]|^https?:\/\/[^/]+\/git\/)([^/]+\/[^/]+?)(?:\.git)?\/?$/i)?.[1] ?? '').toLowerCase();
 export function decideMcp(toolName, input, ctx) {
   const m = String(toolName).match(/^mcp__[^]*?github[^]*?__(.+)$/i);
   if (!m) return null;
@@ -467,6 +502,10 @@ export function decideMcp(toolName, input, ctx) {
   if (MCP_READ.test(tool)) return null;
   if (tool === 'merge_pull_request') return ask('merging needs a maintainer\'s request for this PR in the session (AGENTS.md: Never)');
   if (['create_or_update_file', 'push_files', 'create_branch'].includes(tool)) {
+    const target = `${input?.owner}/${input?.repo}`.toLowerCase();
+    let origin = '';
+    try { origin = ctx.originRepo(); } catch { /* falls through to deny */ }
+    if (!origin || target !== origin) return deny(`write only to the ${PUSH_REMOTE} repository${origin ? ` (${origin})` : ''}, not "${target}"`);
     const branch = String(input?.branch ?? '');
     if (PROTECTED_BRANCH.test(branch)) return deny(`pushing to ${branch} is not allowed; open a PR`);
     return OWN_BRANCH.test(branch) ? null : deny(`write only to your own claude/* branches, not "${branch}"`);
@@ -474,7 +513,8 @@ export function decideMcp(toolName, input, ctx) {
   if (tool === 'create_issue' && mentionsReady(labels)) return deny('only a maintainer adds the ready label');
   if (MCP_PASS.has(tool)) return null;
   if (tool === 'update_issue') {
-    if (mentionsReady(labels)) return deny('only a maintainer adds or removes the ready label');
+    // labels replaces the whole set, so it could remove ready; the Bash guard denies labels on PATCH too.
+    if (input?.labels !== undefined) return deny('set labels with the labels endpoint; only a maintainer adds or removes ready');
     try {
       const post = ctx.fetchPost(`repos/${input.owner}/${input.repo}/issues/${Number(input.issue_number)}`);
       const me = ctx.ownLogin();
@@ -493,8 +533,17 @@ function defaultContext(cwd) {
         return execFileSync('git', ['-C', dir || cwd, 'rev-parse', '--abbrev-ref', 'HEAD'], { encoding: 'utf8', timeout: 15000 }).trim();
       } catch { return ''; }
     },
+    // The remote a bare `git push` would use: branch.<b>.pushRemote, remote.pushDefault, branch.<b>.remote, else origin.
+    pushRemote: (dir, branch) => {
+      const get = (key) => {
+        try { return execFileSync('git', ['-C', dir || cwd, 'config', '--get', key], { encoding: 'utf8', timeout: 15000, stdio: ['ignore', 'pipe', 'ignore'] }).trim(); } catch { return ''; }
+      };
+      return get(`branch.${branch}.pushRemote`) || get('remote.pushDefault') || get(`branch.${branch}.remote`) || 'origin';
+    },
     fetchPost: (endpoint) => JSON.parse(execFileSync('gh', ['api', endpoint, '--jq', '{body: (.body // ""), login: .user.login}'],
       { encoding: 'utf8', timeout: 15000 })),
+    // the project's origin, not the hook's cwd, which may be a nested clone of another repository
+    originRepo: () => repoFromUrl(execFileSync('git', ['-C', process.env.CLAUDE_PROJECT_DIR || cwd, 'remote', 'get-url', PUSH_REMOTE], { encoding: 'utf8', timeout: 15000 })),
     ownLogin: () => execFileSync('gh', ['api', 'user', '--jq', '.login'], { encoding: 'utf8', timeout: 15000 }).trim(),
   };
 }

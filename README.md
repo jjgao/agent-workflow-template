@@ -2,7 +2,7 @@
 
 A GitHub template repository for projects worked on by coding agents (Claude Code and others) under human review. It carries the process that grew in genome-nexus-mcp: human gates, trust rules for a public repo, a PreToolUse guard that blocks risky `git`/`gh`/`npm`/`curl` commands and GitHub MCP writes, a read-only reviewer subagent, and retros that turn mistakes into tests, hooks and earned rules.
 
-Versioned from the `scaffolding-1` tag of genome-nexus-mcp (commit de2c939).
+Versioned from the `scaffolding-1` tag of genome-nexus-mcp (commit de2c939). The guard (`.claude/hooks/`, `.claude/rules/guard.md`) has since taken genome-nexus-mcp's fixes up to its commit 2484938, plus fixes of its own for `git config` and for a bare `git push`.
 
 ## Using it
 
@@ -16,5 +16,5 @@ Versioned from the `scaffolding-1` tag of genome-nexus-mcp (commit de2c939).
 
 - `AGENTS.md`: rules every agent follows (workflow, retro points, never-list, trust). `CLAUDE.md` imports it.
 - `docs/process.md`: the design and its reasons.
-- `.claude/`: settings, `hooks/guard.mjs` and its tests, the `spec-reviewer` agent, the `retro` skill, `trusted-reviewers`.
+- `.claude/`: settings, `hooks/guard.mjs` and its tests, `rules/guard.md` (loaded when the guard is edited), the `spec-reviewer` agent, the `retro` skill, `trusted-reviewers`.
 - `.github/pull_request_template.md`: the PR sections agents must fill in.
