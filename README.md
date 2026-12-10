@@ -1,15 +1,15 @@
 # Agent scaffolding template
 
-A GitHub template repository for projects worked on by coding agents (Claude Code and others) under human review. It carries the process that grew in genome-nexus-mcp: human gates, trust rules for a public repo, a PreToolUse guard that blocks risky `git`/`gh`/`npm`/`curl` commands, a read-only reviewer subagent, and retros that turn mistakes into tests, hooks and earned rules.
+A GitHub template repository for projects worked on by coding agents (Claude Code and others) under human review. It carries the process that grew in genome-nexus-mcp: human gates, trust rules for a public repo, a PreToolUse guard that blocks risky `git`/`gh`/`npm`/`curl` commands and GitHub MCP writes, a read-only reviewer subagent, and retros that turn mistakes into tests, hooks and earned rules.
 
 Versioned from the `scaffolding-1` tag of genome-nexus-mcp (commit de2c939).
 
 ## Using it
 
 1. Create a repo from this template.
-2. Replace every `<PLACEHOLDER>` and `TEMPLATE:` comment: `AGENTS.md` (overview, Commands, pitfalls), `docs/process.md`, `.claude/trusted-reviewers`, `LICENSE`.
+2. Replace every `<PLACEHOLDER>` and `TEMPLATE:` comment: `AGENTS.md` (overview, Commands, pitfalls), `docs/process.md`, `.claude/trusted-reviewers`, `LICENSE`, and this `README.md` (replace it with your project's).
 3. Adapt the sections marked *adapt* in `docs/process.md` (written for an MCP server) to your kind of project.
-4. Check the guard: `node --test .claude/hooks/guard.test.mjs`.
+4. Check the guard: `node --test .claude/hooks/guard.test.mjs` (CI runs it too, in `.github/workflows/guard-tests.yml`). The guard needs Node 20 or later.
 5. Before merging the first PR, set a ruleset on `main` (require a PR, block force pushes and deletion) and make sure `.claude/trusted-reviewers` lists real maintainers.
 
 ## What is where
