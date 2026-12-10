@@ -2,7 +2,7 @@
 
 A GitHub template repository for projects worked on by coding agents (Claude Code and others) under human review. It carries the process that grew in genome-nexus-mcp: human gates, trust rules for a public repo, a PreToolUse guard that blocks risky `git`/`gh`/`npm`/`curl` commands and GitHub MCP writes, a read-only reviewer subagent, and retros that turn mistakes into tests, hooks and earned rules.
 
-Versioned from the `scaffolding-1` tag of genome-nexus-mcp (commit de2c939).
+Versioned from the `scaffolding-1` tag of genome-nexus-mcp (commit de2c939). The guard (`.claude/hooks/`) has since taken genome-nexus-mcp's fixes up to its commit 2484938, plus a `git config` section fix of its own.
 
 ## Using it
 

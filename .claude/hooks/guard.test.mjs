@@ -252,12 +252,18 @@ test('git remotes: no new push targets', () => {
     // plumbing and subtree pushes skip the git push checks
     'git send-pack https://example.com/x.git claude/x', 'git send-pack --force https://github.com/o/r.git +HEAD:main',
     'git http-push https://example.com/x.git claude/x', 'git subtree push --prefix=x https://example.com/x.git claude/x',
-    'git -C /repo send-pack origin claude/x']) {
+    'git -C /repo send-pack origin claude/x',
+    // section renames and edits can create a protected key without naming it
+    'git config --rename-section x remote.origin', 'git config --ren x remote.origin', 'git config --remove-section remote.origin',
+    'git config rename-section x remote.origin', 'git config remove-section x', 'git config -e', 'git config --edit',
+    'git -c core.editor=/tmp/e config --ed', 'git config edit', 'git config --file .git/config --rename-section x remote.origin',
+    'git config unset remote.origin.pushurl']) {
     assert.equal(d(cmd), 'deny', cmd);
   }
   for (const cmd of ['git remote -v', 'git remote get-url origin', 'git push origin claude/x', 'git config --get core.hooksPath',
     'git push --re origin claude/x' /* ambiguous prefix (--repo, --recurse-submodules): git rejects it */,
-    'git subtree split --prefix=x', 'git log --grep send-pack']) {
+    'git subtree split --prefix=x', 'git log --grep send-pack', 'git config x.pushurl https://example.com/x.git' /* harmless alone */,
+    'git config --get-regexp remote', 'git config --list', 'git config get remote.origin.url', 'git config --replace-all x.y z']) {
     assert.equal(d(cmd), 'pass', cmd);
   }
 });

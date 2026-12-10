@@ -253,9 +253,16 @@ function checkGit(args, ctx, env = []) {
     return deny('don\'t add or change git remotes; a push target change goes through a reviewed PR (AGENTS.md: Never)');
   }
   if (sub === 'config') {
+    // Renaming or removing a section, or editing the file, can create or drop a protected key without naming it
+    // (git config x.pushurl <url> && git config --rename-section x remote.origin). git takes option prefixes.
+    const sectionEdit = (o) => /^-[lz]*e[lz]*$/.test(o) || (o.length >= 4 && '--edit'.startsWith(o))
+      || (o.length >= 5 && ['--rename-section', '--remove-section'].some((f) => f.startsWith(o)));
+    if (rest.some((a) => sectionEdit(a.split('=')[0])) || ['edit', 'rename-section', 'remove-section'].includes(rest.find((a) => !a.startsWith('-')))) {
+      return deny('don\'t rename, remove or edit git config sections; a config change goes through a reviewed PR');
+    }
     const readOnly = rest.some((a) => /^(--get|--get-all|--get-regexp|-l|--list)$/.test(a));
     const keyIdx = rest.findIndex((a) => !a.startsWith('-') && PROTECTED_CONFIG.test(a));
-    if (!readOnly && keyIdx !== -1 && (keyIdx + 1 < rest.length || rest.some((a) => /^--(unset|add|replace-all)/.test(a)))) {
+    if (!readOnly && keyIdx !== -1 && (keyIdx + 1 < rest.length || rest.some((a) => /^--(unset|add|replace-all)/.test(a)) || rest[0] === 'unset')) {
       return deny(`don't change git ${rest[keyIdx]} (AGENTS.md: Commits, Never)`);
     }
   }
