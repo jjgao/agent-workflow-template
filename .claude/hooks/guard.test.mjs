@@ -261,7 +261,8 @@ test('git remotes: no new push targets', () => {
     'git config unset remote.origin.pushurl',
     // option values that look like read-only flags
     'git config --comment --get remote.origin.pushurl https://example.com/x.git', 'git config --comment -l remote.origin.url x',
-    'git config -f --list remote.origin.url x']) {
+    'git config -f --list remote.origin.url x', 'git config -ef .git/config', 'git config --global unset user.name',
+    'git config --uns user.name']) {
     assert.equal(d(cmd), 'deny', cmd);
   }
   for (const cmd of ['git remote -v', 'git remote get-url origin', 'git push origin claude/x', 'git config --get core.hooksPath',
