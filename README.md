@@ -14,7 +14,7 @@ Versioned from the `scaffolding-1` tag of genome-nexus-mcp (commit de2c939). The
 
 ## Adopting into an existing repo
 
-You don't need all of it. The pieces fall into the groups below. Take a group's pieces together, and check what each one assumes. (https://github.com/jjgao/agent-workflow-template/issues/11)
+You don't need all of it. The pieces fall into the groups below; check what each one assumes. (https://github.com/jjgao/agent-workflow-template/issues/11)
 
 **Stand-alone and cheap.** Each works on its own in any repo:
 - `REVIEW.md`. Assumes local `/code-review` from Claude Code v2.1.333 or later, which reads it from the default branch. The Code Review service applies it in full only on a protected branch.
@@ -26,7 +26,8 @@ You don't need all of it. The pieces fall into the groups below. Take a group's 
   - pushes only to `origin` and to the agent's `claude/*` branches; no force-push or branch deletion;
   - no changes to remotes, git identity or push config;
   - a permission prompt before a merge, release, tag or `npm publish`;
-  - GitHub writes through an allowlist (`docs/process.md` §5): creating issues, PRs and comments, adding labels, and editing the agent's own posts pass; every other `gh api` or GitHub MCP write is denied, and so are GitHub writes through `curl` or `wget`;
+  - GitHub writes through an allowlist (`docs/process.md` §5 has the full list): for example creating issues, PRs and comments, labels other than `ready`, re-running CI, and pushes to `claude/*`; any write not on it is denied, and so are GitHub writes through `curl` or `wget`;
+  - edits and deletions only of posts the agent wrote (own login and footer), which also covers marking its own PRs ready or draft;
   - every `gh` command but `gh api` blocked (`gh pr`, `gh issue`, `gh repo`), and GraphQL too. Scripts and skills that call `gh pr create` stop working.
 
   It assumes:
@@ -42,15 +43,14 @@ You don't need all of it. The pieces fall into the groups below. Take a group's 
 - `docs/learnings/` and its signals table;
 - replaying escaped bugs. Assumes squash merges, so a PR is one commit on `main` whose subject ends in `(#N)`, and a clone deep enough to `git show` it. A bug whose introducing PR was over about 400 changed lines isn't replayed.
 
-The retro acts only on maintainers' comments (the Trust section of `AGENTS.md`). In a private repo without that section, tell it who counts, e.g. every collaborator.
+The retro acts only on maintainers' comments (the Trust section of `AGENTS.md`). In a private repo without that section, edit step 2 of `.claude/skills/retro/SKILL.md` to say who counts, e.g. every collaborator.
 
 **For public repos only.** These exist because anyone can comment, and agents post under a maintainer's account (`docs/process.md` §6). In a private repo with trusted collaborators they cost more than they give:
 - the Trust section of `AGENTS.md`, `.claude/trusted-reviewers`, and the `author_association` cross-check;
-- the rule that only a maintainer adds the `ready` label, and the guard's checks on it;
-- the guard's check that an agent edits or deletes only text it wrote (own login and footer).
+- the rule that only a maintainer adds the `ready` label, and the guard's checks on it.
 
 **For greenfield projects only.** These assume work starts from a spec:
-- gates G1 and G2 (spec, then evals and plan; G0, approving your adapted `docs/process.md`, and G4, release, apply to any repo);
+- gates G1 and G2 (spec, then evals and plan; G0, approving your adapted `docs/process.md`, G3, each implementation PR, and G4, release, apply to any repo);
 - `docs/spec.md` with acceptance criteria in EARS form;
 - evals and behaviour snapshots (`docs/process.md` §5 and §8).
 
