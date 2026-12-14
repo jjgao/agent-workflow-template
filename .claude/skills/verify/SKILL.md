@@ -18,7 +18,7 @@ Verification means running the change, not only its unit tests. Until the projec
        npx @modelcontextprotocol/inspector --cli <SERVER COMMAND> --method tools/list --format json
        npx @modelcontextprotocol/inspector --cli <SERVER COMMAND> --method tools/call --tool-name <TOOL> --tool-args-json '<JSON ARGS>' --format json
 
-   Exit code 0 is success; 5 means the tool returned `isError: true`; 14 means the server didn't start. Check a field with `jq -e`.
+   Exit code 0 is success; 5 means a server-side error, including a result with `isError: true`; 14 means the server didn't start (from the Inspector's CLI smoke-testing guide; confirm with the first code, `docs/process.md` §12). Check a field with `jq -e`.
 4. **Stop** anything you started.
 5. **Report** each command and an excerpt of what you saw, under "Commands run" in the PR (or in your answer, for a session task). Don't report success without them. If a step can't run here (a host the network blocks, a missing key), say which step and why, rather than skipping it silently.
 
