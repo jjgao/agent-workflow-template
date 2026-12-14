@@ -7,7 +7,7 @@ Versioned from the `scaffolding-1` tag of genome-nexus-mcp (commit de2c939). The
 ## Using it
 
 1. Create a repo from this template.
-2. Replace every `<PLACEHOLDER>` and `TEMPLATE:` comment: `AGENTS.md` (overview, Commands, pitfalls), `docs/process.md`, `.claude/trusted-reviewers`, `LICENSE`, and this `README.md` (replace it with your project's).
+2. Replace every `<PLACEHOLDER>` and `TEMPLATE:` comment: `AGENTS.md` (overview, Commands, pitfalls), `docs/process.md`, `REVIEW.md`, `.claude/trusted-reviewers`, `LICENSE`, and this `README.md` (replace it with your project's).
 3. Adapt the sections marked *adapt* in `docs/process.md` (written for an MCP server) to your kind of project.
 4. Check the guard: `node --test .claude/hooks/guard.test.mjs` (CI runs it too, in `.github/workflows/guard-tests.yml`). The guard needs Node 20 or later.
 5. Before merging the first PR, set a ruleset on `main` (require a PR, block force pushes and deletion) and make sure `.claude/trusted-reviewers` lists real maintainers.
