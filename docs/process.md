@@ -26,7 +26,7 @@ All of these live in the repo and change only through PRs.
 | `AGENTS.md` | Rules for any coding agent: commands, workflow, never-list, trust, API gotchas. |
 | `CLAUDE.md` | Imports `AGENTS.md` and adds Claude Code specifics. Together **under 200 lines.** |
 | `.claude/rules/*.md` | Path-scoped rules (e.g. only for `src/tools/**`), loaded only when matching files are touched. |
-| `.claude/skills/` | Procedures: `retro` now; `milestone` and `eval-run` with the first code (§7). |
+| `.claude/skills/` | Procedures: `retro` and a `verify` skeleton now; `milestone` and `eval-run` with the first code (§7). |
 | `.claude/agents/spec-reviewer.md` | Read-only reviewer subagent (§7). |
 | `.claude/settings.json`, `.claude/hooks/` | PreToolUse guard (`guard.mjs`, with tests) and SessionStart sentinel now; Stop hook and dependency install with the first code (§5). |
 | `.claude/trusted-reviewers` | Maintainers' GitHub logins (§6). A file, because the collaborator API is not readable from cloud sessions. |
@@ -77,6 +77,12 @@ The ruleset stops direct pushes but not merges: the agent acts as a maintainer's
 - **SessionStart hook:** prints a fixed sentinel line once it has loaded the guard; with the first code it also installs dependencies when the lockfile has changed.
 - **Where hooks load:** repo hooks load only in a cloud session with **one** repository that is not a thread inside a Claude project. Development sessions therefore attach only this repo. If the sentinel is missing at session start, hooks are off: the agent follows the `AGENTS.md` rules, runs the checks by hand, and says so in the PR.
 
+**Tests worth investing in** *[from Osmani, "How the Claude Code team thinks about verification", claude.dev/blog; adapt]*. Tests used to be expensive to write and are now cheap for an agent to generate, and once written they run without tokens. In order:
+- **End to end first:** real user flows against the running product (*adapt, MCP servers:* Inspector CLI `tools/call` on fixtures, and the behaviour snapshots below). Hard to fool, and a failure says which step broke. `verify` runs them in the session; CI runs the snapshot and smoke steps (below).
+- **Property tests** for code with an invariant: round trips (parse then format gives the input back), idempotency (normalizing twice equals once), equivalence (optimized code matches a simple version). fast-check for TypeScript, Hypothesis for Python. Generated inputs aren't shaped by the same assumptions as the code.
+- **Differential tests** when replacing or rewriting something: run old and new on the same inputs (sampled real traffic, or generated), normalize what doesn't matter, and keep a list of approved differences.
+- **Avoid flaky and slow tests:** a flaky test teaches the agent to re-run instead of fix, so find its cause rather than retry it, add a sleep or skip it; and a slow one gets run less. Keep heavy tests out of `npm run check`, which the Stop hook runs at the end of every turn that touched code; run them in `verify`, or in a CI job added for them.
+
 **CI on every PR**
 - Everything in `npm run check` (typecheck, lint, unit tests on recorded fixtures) plus the build. Evals run in the agent's session, not CI (§10).
 - **Workflow security:** triggers use `pull_request`, never `pull_request_target`; default `permissions: contents: read`, widened per job only where needed (the weekly check needs `issues: write`).
@@ -112,7 +118,7 @@ This section covers the development workflow. How the product itself handles unt
 1. Confirm the task came from the session or from a `ready` issue (`AGENTS.md`); plan tasks from criterion IDs.
 2. Write tests and evals first.
 3. Implement.
-4. Run `npm run check`.
+4. Run `npm run check`, then `verify`.
 5. Run `eval-run`.
 6. Run `/code-review` and `spec-reviewer` on the current commit.
 7. Open a draft PR with the template's evidence.
@@ -120,6 +126,8 @@ This section covers the development workflow. How the product itself handles unt
 9. **Lessons:** fill in the PR's "Lessons" section (`AGENTS.md`).
 
 **`eval-run`** — runs the eval comparison and writes the report for the PR (§8).
+
+**`verify`** — builds and starts the product, exercises the flows a change touches, and reports the steps and what was seen; "don't report success without them." A skeleton until the first code fills in the commands. It is the smoke-test harness, so it has to stay fast and reliable.
 
 **`retro`** — the "compound" step, run at the retro points in `AGENTS.md`. Retros at each merge and each session end catch feedback while it is fresh, including in-session corrections GitHub never sees; the earned-rules bar keeps them from bloating the instructions. The full retro's checklist:
 1. **Collect:** the milestone PRs' Lessons sections and retro comments, maintainers' comments, CI failures, and outcomes: reverts, fix-forwards, PRs closed without merging.
@@ -178,7 +186,7 @@ Product questions, such as the package name and whether and where to host it, ar
 ## 11. Bootstrapping order
 
 1. Any exploratory spike code is discarded; findings go in the tracking issue.
-2. **G0:** this document; `AGENTS.md` and `CLAUDE.md` with what is knowable before code; then the scaffolding PR with the code-independent parts: `retro`, `spec-reviewer`, the guard and sentinel hooks, PR template, the trusted-reviewers file. Maintainers set the ruleset before it merges. CI, tooling (Node version, test runner, linter), the Stop hook and the `milestone` and `eval-run` skills come with the first code.
+2. **G0:** this document; `AGENTS.md` and `CLAUDE.md` with what is knowable before code; then the scaffolding PR with the code-independent parts: `retro`, the `verify` skeleton, `spec-reviewer`, the guard and sentinel hooks, PR template, the trusted-reviewers file. Maintainers set the ruleset before it merges. CI, tooling (Node version, test runner, linter), the Stop hook and the `milestone` and `eval-run` skills come with the first code.
 3. **G1:** `docs/spec.md` rewritten as acceptance criteria. The agent interviews maintainers one question at a time, then discussion continues in the PR.
 4. **G2:** evals and plan.
 5. Implementation milestones (G3), each followed by `retro`, and releases (G4) in the order the plan sets.
@@ -189,6 +197,7 @@ Product questions, such as the package name and whether and where to host it, ar
 - Whether REST `performed_via_github_app` marks the agent's comments, labels and issues. If it does, it becomes the primary marker of the agent's own text, with the footer as backup.
 - The `claude -p` flags that isolate eval runs from project settings (e.g. `--strict-mcp-config`, settings sources), that a nested `claude -p` can authenticate inside a cloud session, and that the session's network allows the hosts the evals call.
 - Whether `/doctor prompt-audit` exists, for `retro`'s prune step.
+- The MCP Inspector CLI flags and exit codes the `verify` skill uses (`--method`, `--tool-args-json`, `--format json`; 0, 5, 14), and pin its version in the skill.
 - That a PreToolUse hook returning an `ask` decision still prompts in every permission mode, for merge and publish calls. The hooks docs confirm it for auto mode only.
 
 ## Sources
