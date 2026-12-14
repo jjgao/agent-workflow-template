@@ -80,7 +80,7 @@ The ruleset stops direct pushes but not merges: the agent acts as a maintainer's
 - **End to end first:** real user flows against the running product (*adapt, MCP servers:* Inspector CLI `tools/call` on fixtures, and the behaviour snapshots below). Hard to fool, and a failure says which step broke. `verify` runs them in the session; CI runs the snapshot and smoke steps (below).
 - **Property tests** for code with an invariant: round trips (parse then format gives the input back), idempotency (normalizing twice equals once), equivalence (optimized code matches a simple version). fast-check for TypeScript, Hypothesis for Python. Generated inputs aren't shaped by the same assumptions as the code.
 - **Differential tests** when replacing or rewriting something: run old and new on the same inputs (sampled real traffic, or generated), normalize what doesn't matter, and keep a list of approved differences.
-- **Avoid flaky and slow tests:** a flaky test teaches the agent to re-run instead of fix, so find its cause rather than retry it, add a sleep or skip it; and a slow one gets run less. Keep heavy tests out of `npm run check`, which the Stop hook runs at the end of every turn that touched code; run them in `verify` or CI.
+- **Avoid flaky and slow tests:** a flaky test teaches the agent to re-run instead of fix, so find its cause rather than retry it, add a sleep or skip it; and a slow one gets run less. Keep heavy tests out of `npm run check`, which the Stop hook runs at the end of every turn that touched code; run them in `verify`, or in a CI job added for them.
 
 **CI on every PR**
 - Everything in `npm run check` (typecheck, lint, unit tests on recorded fixtures) plus the build. Evals run in the agent's session, not CI (§10).
