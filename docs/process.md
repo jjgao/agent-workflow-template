@@ -25,7 +25,7 @@ All of these live in the repo and change only through PRs.
 | `test/behavior/` | Committed snapshots of the server's tool list and of fixed tool calls on fixtures (§5). |
 | `AGENTS.md` | Rules for any coding agent: commands, workflow, never-list, trust, API gotchas. |
 | `CLAUDE.md` | Imports `AGENTS.md` and adds Claude Code specifics. Together, with any file they import with `@` and any `.claude/rules/*.md` that has no `paths:`, **under about 20 KB**: every request of every session carries them, so they are measured in bytes, a proxy for tokens, not lines (§9). |
-| `.claude/rules/*.md` | Path-scoped rules (e.g. only for `src/tools/**`), loaded only when matching files are touched. |
+| `.claude/rules/*.md` | Path-scoped rules (e.g. only for `src/tools/**`), loaded when the session opens a matching file (observed, not documented: §9); one without `paths:` loads in every session. How to write one: §9. |
 | `.claude/skills/` | Procedures: `retro` and a `verify` skeleton now; `milestone` and `eval-run` with the first code (§7). |
 | `.claude/agents/spec-reviewer.md` | Read-only reviewer subagent (§7). |
 | `.claude/settings.json`, `.claude/hooks/` | PreToolUse guard (`guard.mjs`, with tests) and SessionStart sentinel now; Stop hook and dependency install with the first code (§5). |
@@ -158,6 +158,11 @@ Evals for `retro` itself are deferred.
 
 - **Earned rules only:** a rule is added when a mistake repeats, a review catches something the agent should have known, a maintainer repeats a correction, or a bug reaches `main` and a blind re-run review still misses it on a small diff.
 - **Order of preference:** automation (test, lint, hook), then a diff-triggered check in `REVIEW.md` for anything a reviewer can see in a diff, then a path-scoped rule, then `AGENTS.md` (or `CLAUDE.md` if Claude-specific). A review check is tried before it is proposed, cheapest first: does it already fire on `main`, can its trigger be read from a diff, does a replay with the branch's `REVIEW.md` catch a merged PR it should and leave another alone, and only then subagents told to disprove it against merged PRs *[the last from Osmani, "How the Claude Code team thinks about verification"; see Sources]*. The PR adding it is judged by `main`'s `REVIEW.md`, so the results of the first three are its evidence (https://github.com/jjgao/agent-workflow-template/issues/12). Diff-triggered checks keep the instructions short: the reviewer applies the few whose trigger matches instead of everyone memorizing past incidents.
+- **Path-scoped rules** (https://github.com/jjgao/agent-workflow-template/issues/13) are the cheapest way to shrink an always-loaded file, but what loads one is narrow. In one project a rule loaded when the session used Read, Edit or Write on a matching file, or viewed one with a plain `cat` or `head`, but not on a search hit or a shell edit such as `sed -i`; this isn't documented and may change. So:
+  - keep a one-line headline for each rule in `AGENTS.md` or `CLAUDE.md` that names the rule file and says to read it before changing what it covers by any other route;
+  - choose `paths:` by hand; if reviews keep finding files the list misses, add every file that names the rule's identifiers, and keep the `git grep` that finds them as a comment in the rule's frontmatter, excluding data files whose keys reuse the names (fixtures, for example), which would load the rule on every edit to them. A rule about a few known files, such as `.claude/rules/guard.md`, stays hand-picked;
+  - a rule's `paths:` go stale silently when a listed file is renamed or a new file uses its identifiers, so check them in any PR that does either. A `REVIEW.md` check or a CI job that reruns each grep waits until a retro here earns it;
+  - it isn't documented whether `/code-review` or Code Review loads path-scoped rules, so a reviewer brief that depends on one names the rule file.
 - **Provenance:** every rule links to the PR or comment it came from, so it can be audited and pruned.
 - **Signals**, recorded as a table in each milestone retro's learnings entry:
   - review comments per PR
