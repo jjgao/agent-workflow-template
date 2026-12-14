@@ -209,7 +209,7 @@ function checkGitPush(args, ctx, gitDir) {
   const refspecs = positional.slice(1);
   const implicit = !refspecs.length || refspecs.some((s) => /^(HEAD|@)(:|$)/.test(s));
   if (implicit && ctx.branchMayChange) {
-    return deny('this command changes directory or branch before pushing; push with an explicit claude/* refspec');
+    return deny('this command changes directory, branch or upstream before pushing; push with git push origin claude/*');
   }
   if (!refspecs.length) refspecs.push(ctx.currentBranch(gitDir) || '');
   let tagPush = false;
@@ -462,8 +462,13 @@ function checkSegment(words, ctx, depth) {
   return null;
 }
 
+// Also commands that set a branch's upstream, which a later bare push reads: the hook reads config before any of
+// the command runs, so `git fetch --set-upstream <url> && git push` would pass. git takes option prefixes.
+const setsUpstream = (a, opt) => a.length >= 5 && opt.startsWith(a.split('=')[0]);
 const BRANCH_CHANGERS = (w) => ['cd', 'pushd', 'popd'].includes(w[0])
   || (w[0] === 'git' && w.some((a) => ['switch', 'worktree', 'symbolic-ref'].includes(a)))
+  || (w[0] === 'git' && w.includes('fetch') && w.some((a) => setsUpstream(a, '--set-upstream')))
+  || (w[0] === 'git' && w.includes('branch') && w.some((a) => /^-[a-zA-Z]*u/.test(a) || setsUpstream(a, '--set-upstream-to')))
   || (w[0] === 'git' && w.includes('branch') && w.some((a) => /^(-m|-M|--move|-c|-C|--copy)$/.test(a)))
   || (w[0] === 'git' && w.includes('checkout') && (!w.includes('--') || w.some((a) => /^(-b|-B|--orphan|--detach)$/.test(a))));
 
@@ -552,7 +557,7 @@ export function defaultContext(cwd, { budgetMs = LOOKUP_BUDGET_MS, exec = execFi
         try {
           r = { out: exec(file, args, { encoding: 'utf8', ...opts, timeout: Math.min(CALL_CAP_MS, left), killSignal: 'SIGKILL' }) };
         } catch (e) {
-          const why = e.code === 'ETIMEDOUT' || e.signal ? 'timed out' : e.status != null ? `exited ${e.status}` : 'failed';
+          const why = e.code === 'ETIMEDOUT' ? 'timed out' : e.signal ? `was killed by ${e.signal}` : e.status != null ? `exited ${e.status}` : 'failed';
           r = { err: Object.assign(new Error(`\`${what}\` ${why}`), { status: e.status ?? null }) };
         }
       }
