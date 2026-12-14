@@ -127,7 +127,7 @@ This section covers the development workflow. How the product itself handles unt
 3. **Write it up:** a PR with the `docs/learnings/` entry, plus small, itemized instruction edits with provenance links for earned rules only. Never rewrite a whole file.
 4. **Prune:** keep `AGENTS.md` and `CLAUDE.md` under 200 lines together; remove duplicates, contradictions and stale rules in them, the rules, the skills and `REVIEW.md`'s diff-triggered checks. Accretion in the product's own prompts (adapt) is proposed as an implementation PR (§4).
 5. **Spec drift:** compare the implementation with the acceptance criteria; propose spec amendments as a PR, never silently.
-6. **Replay escaped bugs:** for each bug that reached `main`, check whether review flagged it on the PR that introduced it; if not and that diff was within the small-PR limit, replay it blind: a fresh subagent reviews only its squash commit's diff against `REVIEW.md`, without being told the bug, and if it still misses, propose a diff-triggered check in `REVIEW.md`.
+6. **Replay escaped bugs:** for each bug that reached `main` whose introducing PR is known, check whether review flagged it on the PR that introduced it; if not and that diff was within the small-PR limit, replay it blind: a fresh subagent reviews only its squash commit's diff against `REVIEW.md`, without being told the bug, and if it still misses, propose a diff-triggered check in `REVIEW.md`.
 7. **Record the signals** (§9).
 
 **`spec-reviewer` subagent** — read-only by instruction: its tools are Read, Grep, Glob and Bash, and Bash is meant only for `git diff`, `log` and `show`. It sees the diff and the base ref's `docs/spec.md`, `AGENTS.md` and `REVIEW.md` but not how the code was written, and reports correctness against the spec, any unlisted change to a check or an expected eval answer, and the commit it reviewed. It is told to skip style.
@@ -150,14 +150,14 @@ Evals for `retro` itself are deferred.
 ## 9. Learning loop
 
 - **Earned rules only:** a rule is added when a mistake repeats, a review catches something the agent should have known, a maintainer repeats a correction, or a bug reaches `main` and a blind re-run review still misses it on a small diff.
-- **Order of preference:** automation (test, lint, hook), then a diff-triggered check in `REVIEW.md` for anything a reviewer can see in a diff, then a path-scoped rule, then `AGENTS.md` (or `CLAUDE.md` if Claude-specific). A review check is tried against merged PRs by subagents told to disprove it before it is proposed. *[from the verification post]* Diff-triggered checks keep the instructions short: the reviewer applies the few whose trigger matches instead of everyone memorizing past incidents.
+- **Order of preference:** automation (test, lint, hook), then a diff-triggered check in `REVIEW.md` for anything a reviewer can see in a diff, then a path-scoped rule, then `AGENTS.md` (or `CLAUDE.md` if Claude-specific). A review check is tried against merged PRs by subagents told to disprove it before it is proposed. *[from Osmani, "How the Claude Code team thinks about verification"; see Sources]* Diff-triggered checks keep the instructions short: the reviewer applies the few whose trigger matches instead of everyone memorizing past incidents.
 - **Provenance:** every rule links to the PR or comment it came from, so it can be audited and pruned.
 - **Signals**, recorded as a table in each milestone retro's learnings entry:
   - review comments per PR
   - CI fix rounds per PR
   - repeated mistakes (a learning hit twice)
   - eval pass rate
-  - **outcomes** *[from the code-review post: review comments are subjective, outcomes aren't]*: reverts and fix-forward PRs, PRs closed without merging, and reviewer recall (bugs that reached `main` which review flagged on the PR that introduced them). Bug-fix PRs name that PR so recall can be counted.
+  - **outcomes** *[from Hegazy, "Our PRs doubled every 45 days": review comments are subjective, outcomes aren't]*: reverts and fix-forward PRs, PRs closed without merging, and reviewer recall (bugs that reached `main` which review flagged on the PR that introduced them). Bug-fix PRs name that PR so recall can be counted.
   - `AGENTS.md` + `CLAUDE.md` line count, and the number of diff-triggered checks
 - **Later:** once about 20 escaped bugs are known, `/eval-builder` can replay them automatically and also measure noise on healthy PRs; it needs a Claude subscription and a full clone.
 
