@@ -8,7 +8,8 @@
 // a program in NON_RUNNERS given an option this hook doesn't know runs another, a variable already in the
 // environment, read from a config file (PAGER, GIT_PAGER, an rg config file, ssh's ProxyCommand) or set from a
 // substitution's output and read by a later command (PAGER="$(…)"; man ls), an unquoted substitution in an
-// assignment (GIT_PAGER=`…` git log), which the tokenizer splits off, and a glob of brackets alone ([g][i][t])
+// assignment (GIT_PAGER=`…` git log), which the tokenizer splits off, and a glob of only brackets and
+// wildcards ([g]?[t])
 // (https://github.com/jjgao/agent-workflow-template/issues/15). A program the hook doesn't model, given a shell,
 // git, gh, eval, a package manager or curl as an argument (flock /tmp/l bash -c …, npx bash, ssh host git push),
 // or a command substitution, ANSI-C quoting or a glob that could name one inside a string, asks rather than
@@ -113,18 +114,24 @@ export function splitCommands(cmd) {
     } else if (c === '$' && src[i + 1] === '(') {
       endSegment(); i++;
     } else if (c === '$' && src[i + 1] === "'") {
-      // ANSI-C quoting: $'...' with simple escapes. A NUL ends a C string, so bash drops it; so does the guard.
+      // ANSI-C quoting: $'...' decoded as bash does. A NUL (\0, \x00, \c@) ends a C string, so bash drops the rest
+      // of the quoted part ($'gi\0zz't is git); so does the guard.
       let j = i + 2;
       let ansi = '';
       for (; j < src.length && src[j] !== "'"; j++) {
         if (src[j] === '\\' && j + 1 < src.length) {
           const e = src[++j];
-          if (e === 'x') { ansi += String.fromCharCode(parseInt(src.slice(j + 1, j + 3), 16)); j += 2; }
-          else if (/[0-7]/.test(e)) { const m = src.slice(j).match(/^[0-7]{1,3}/)[0]; ansi += String.fromCharCode(parseInt(m, 8)); j += m.length - 1; }
-          else ansi += ({ n: '\n', t: '\t' })[e] ?? e;
+          const hex = (max) => { const m = src.slice(j + 1, j + 1 + max).match(/^[0-9a-fA-F]+/)?.[0]; if (m) j += m.length; return m; };
+          if (e === 'x' || e === 'u' || e === 'U') {
+            const m = hex(e === 'x' ? 2 : e === 'u' ? 4 : 8);
+            ansi += m ? String.fromCodePoint(Math.min(parseInt(m, 16), 0x10ffff)) : `\\${e}`;
+          } else if (/[0-7]/.test(e)) { const m = src.slice(j).match(/^[0-7]{1,3}/)[0]; ansi += String.fromCharCode(parseInt(m, 8) & 0xff); j += m.length - 1; }
+          else if (e === 'c' && j + 1 < src.length) ansi += String.fromCharCode(src[++j].toUpperCase().charCodeAt(0) & 0x1f);
+          else ansi += ({ n: '\n', t: '\t', r: '\r', a: '\x07', b: '\b', e: '\x1b', E: '\x1b', f: '\f', v: '\v' })[e]
+            ?? (['\\', "'", '"', '?'].includes(e) ? e : `\\${e}`); // bash keeps the backslash of an unknown escape
         } else ansi += src[j];
       }
-      word += ansi.replace(/\0/g, '');
+      word += ansi.split('\0')[0];
       inWord = true; i = j;
     } else if (c === '|' && src[i - 1] === '>') {
       word += c; inWord = true; // >| redirect
@@ -585,7 +592,7 @@ function globMatches(p, name) {
 }
 // A pattern with no literal outside its wildcards and brackets (dist/*, src/**, [a-z]*) names no program in
 // particular, so it doesn't count: asking on every such argument would prompt on everyday commands (tar czf x.tgz
-// dist/*, sed 's/[a-z]*$//'). A glob of brackets alone ([g][i][t]) is a known gap.
+// dist/*, sed 's/[a-z]*$//'). A glob of only brackets and wildcards ([g]?[t]) is a known gap.
 // One pass, not a RegExp, which backtracks on a long run of unclosed [ (a hook past its timeout gives no verdict).
 function hasLiteral(t) {
   let close = -1; // the next ] at or after i, found once going forward
@@ -600,7 +607,8 @@ function hasLiteral(t) {
   return false;
 }
 // Keeps a prompt short when it quotes a word from the command.
-const clip = (t) => (t.length > 60 ? `${t.slice(0, 57)}...` : t);
+// Control characters are dropped, so a word can't style or rewrite the prompt (an escape sequence).
+const clip = (t) => { const c = t.replace(/[\x00-\x1f\x7f]/g, ''); return c.length > 60 ? `${c.slice(0, 57)}...` : c; };
 const globMatchesRunner = (t) => /[*?[]/.test(t) && hasLiteral(t) && [...RUNNERS].find((r) => globMatches(t.toLowerCase(), r));
 // A substitution splitCommands has already checked (marked with a NUL): in an assignment only its output is kept.
 const CHECKED_SUBSTITUTION = /\0(\$\([^)]*\)|`[^`]*`)/g;

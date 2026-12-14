@@ -487,7 +487,10 @@ test('a shell, git or gh behind a program the guard does not model asks (#15)', 
     'fish -c "git push origin main"', "fish --command 'git push origin main'", "fish --command='git push origin main'",
     "fish -C 'git push origin main'", "fish --init-command='git push origin main' x", "fish --c 'git push origin main'",
     "bash -Ec 'git push origin main'", "zsh -Gc 'git push origin main'",
-    "BASH x.sh <<EOF\ngit push origin main\nEOF", "/bin/bash x.sh <<EOF\ngit push origin main\nEOF"]) {
+    "BASH x.sh <<EOF\ngit push origin main\nEOF", "/bin/bash x.sh <<EOF\ngit push origin main\nEOF",
+    // ANSI-C quoting decoded as bash does: a NUL ends the quoted part, \x takes only hex digits, \u and \c
+    "$'gi\\0zz't push origin main", "$'gi\\x00zz't push origin main", "$'gi\\c@zz't push origin main",
+    "$'g\\u0069t' push origin main", "echo $'\\x'; git push origin main", "echo $'\\x7'; git push origin main"]) {
     assert.equal(d(cmd), 'deny', cmd);
   }
   // programs that never run an argument as a command, and package-manager commands with no runner word
@@ -514,8 +517,9 @@ test('a shell, git or gh behind a program the guard does not model asks (#15)', 
   assert.equal(d('flock x ' + '*?'.repeat(100000) + 'q'), 'pass'); // and so is matching a glob against runner names
   assert.equal(d('flock x ' + '['.repeat(200000)), 'pass');
   assert.ok(Date.now() - start < 5000, `took ${Date.now() - start} ms`);
-  // a prompt that quotes a word from the command stays short
+  // a prompt that quotes a word from the command stays short, and holds no control characters
   assert.ok(decide('flock x ' + '*'.repeat(50000) + 'gi?', ctx).reason.length < 300);
+  assert.doesNotMatch(decide("flock x g$'[\\x1b[2Ki]'t", ctx).reason, /[\x00-\x1f]/);
 });
 
 test('the hook timeout in settings.json outlasts the lookup budget', () => {
