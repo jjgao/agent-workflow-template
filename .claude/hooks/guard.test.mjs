@@ -470,7 +470,10 @@ test('a shell, git or gh behind a program the guard does not model asks (#15)', 
     "ssh host '/usr/bin/gi[t] push origin main'", 'flock /tmp/l /usr/bin/gi? push origin main', '/usr/bin/gi? push origin main',
     'ssh host "\\$\'g\\\\x69t\' push origin main"', 'man -Pbash x.1', 'man -Hbash ls',
     'GIT_PAGER="$(printf \'g%st push origin main\' i)" git log',
-    'flock x gi[!x]', 'flock x g[h-j]t', 'flock x ba?h', 'flock x [g][i][t]', 'flock x /usr/bin/g*',
+    'flock x gi[!x]', 'flock x g[h-j]t', 'flock x ba?h',
+    // an assignment before a shell or eval, and a NUL that would forge the guard's own substitution mark
+    "GIT_PAGER='sh -c x' bash -c 'git log'", "GIT_PAGER='sh -c x' eval git log", "PAGER='sh -c x' bash --version",
+    "export PAGER=$'\\0''$(git push origin main)'; man ls", "export PAGER='\0$(git push origin main)'; man ls", 'flock x /usr/bin/g*', 'flock x [g]it',
   ]) {
     assert.equal(d(cmd), 'ask', cmd);
   }
@@ -500,7 +503,9 @@ test('a shell, git or gh behind a program the guard does not model asks (#15)', 
     // an unclosed [ is literal, as in a shell, and must not crash the hook
     'flock x [flock', "flock x '[a-'", 'flock x [!g]it',
     // a glob of only * and ? names no program in particular
-    'tar czf x.tgz dist/*', "npx eslint 'src/**'", 'zip -r x.zip build/*', "find . -name '*'"]) {
+    'tar czf x.tgz dist/*', "npx eslint 'src/**'", 'zip -r x.zip build/*', "find . -name '*'",
+    "sed -E 's/[a-z]*$//' x", "awk '{print $1 * 2}' x", 'case $x in *.md) echo a;; *) echo b;; esac',
+    "rsync -a --exclude='*' src/ dst/", 'bash -c "npm test"', 'FOO=1 bash -c "npm test"', 'eval "npm test"']) {
     assert.equal(d(cmd), 'pass', cmd);
   }
   // following every git word is bounded, so a long command still gets a verdict well inside the hook's timeout

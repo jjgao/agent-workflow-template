@@ -7,8 +7,8 @@
 // npx some-pkg) or a wrapper named through a variable, any of which may run git, a shell or anything else unseen,
 // a program in NON_RUNNERS given an option this hook doesn't know runs another, a variable already in the
 // environment, read from a config file (PAGER, GIT_PAGER, an rg config file, ssh's ProxyCommand) or set from a
-// substitution's output and read by a later command (PAGER="$(…)"; man ls), and an unquoted substitution in an
-// assignment (GIT_PAGER=`…` git log), which the tokenizer splits off
+// substitution's output and read by a later command (PAGER="$(…)"; man ls), an unquoted substitution in an
+// assignment (GIT_PAGER=`…` git log), which the tokenizer splits off, and a glob of brackets alone ([g][i][t])
 // (https://github.com/jjgao/agent-workflow-template/issues/15). A program the hook doesn't model, given a shell,
 // git, gh, eval, a package manager or curl as an argument (flock /tmp/l bash -c …, npx bash, ssh host git push),
 // or a command substitution, ANSI-C quoting or a glob that could name one inside a string, asks rather than
@@ -76,7 +76,8 @@ export function stripHeredocs(cmd) {
 // Split a shell command into simple commands (arrays of words). Handles quotes, escapes,
 // ; & | && || newlines, $( ), backticks (also inside double quotes). Not a full shell parser.
 export function splitCommands(cmd) {
-  const src = stripHeredocs(cmd).text;
+  // No real argument holds a NUL, so the guard's own NUL marks (below) can't be forged by the command.
+  const src = stripHeredocs(cmd).text.replace(/\0/g, '');
   const segments = [];
   let words = [];
   let word = '';
@@ -112,16 +113,18 @@ export function splitCommands(cmd) {
     } else if (c === '$' && src[i + 1] === '(') {
       endSegment(); i++;
     } else if (c === '$' && src[i + 1] === "'") {
-      // ANSI-C quoting: $'...' with simple escapes.
+      // ANSI-C quoting: $'...' with simple escapes. A NUL ends a C string, so bash drops it; so does the guard.
       let j = i + 2;
+      let ansi = '';
       for (; j < src.length && src[j] !== "'"; j++) {
         if (src[j] === '\\' && j + 1 < src.length) {
           const e = src[++j];
-          if (e === 'x') { word += String.fromCharCode(parseInt(src.slice(j + 1, j + 3), 16)); j += 2; }
-          else if (/[0-7]/.test(e)) { const m = src.slice(j).match(/^[0-7]{1,3}/)[0]; word += String.fromCharCode(parseInt(m, 8)); j += m.length - 1; }
-          else word += ({ n: '\n', t: '\t' })[e] ?? e;
-        } else word += src[j];
+          if (e === 'x') { ansi += String.fromCharCode(parseInt(src.slice(j + 1, j + 3), 16)); j += 2; }
+          else if (/[0-7]/.test(e)) { const m = src.slice(j).match(/^[0-7]{1,3}/)[0]; ansi += String.fromCharCode(parseInt(m, 8)); j += m.length - 1; }
+          else ansi += ({ n: '\n', t: '\t' })[e] ?? e;
+        } else ansi += src[j];
       }
+      word += ansi.replace(/\0/g, '');
       inWord = true; i = j;
     } else if (c === '|' && src[i - 1] === '>') {
       word += c; inWord = true; // >| redirect
@@ -471,14 +474,18 @@ function checkSegment(words, ctx, depth) {
         if (r?.decision === 'deny') return r;
         asked ??= r;
       }
-      return asked;
+      return asked ?? viaEnv();
     }
-    if (args.some((a) => a === '--version' || a === '--help')) return null;
+    if (args.some((a) => a === '--version' || a === '--help')) return viaEnv();
     if (args.some((a) => a === '-' || /^\/dev\/(stdin|fd\/)/.test(a))) return deny("don't feed commands to a shell; run them directly so the guard can check them");
     if (!args.some((a) => !a.startsWith('-'))) return deny("don't pipe commands into a shell; run them directly so the guard can check them");
-    return null;
+    return viaEnv();
   }
-  if (cmd === 'eval') return depth < 4 ? decide(args.join(' '), ctx, depth + 1) : deny('nesting too deep');
+  if (cmd === 'eval') {
+    if (depth >= 4) return deny('nesting too deep');
+    const r = decide(args.join(' '), ctx, depth + 1);
+    return r?.decision === 'deny' || r?.decision === 'ask' ? r : viaEnv();
+  }
   if (cmd === 'xargs' && args.some((a) => ['git', 'gh', 'npm', 'pnpm', 'yarn', 'bun', 'curl'].includes(a.split('/').pop()))) {
     return deny('run git, gh, npm and curl directly, not through xargs, so the guard can check them');
   }
@@ -576,10 +583,23 @@ function globMatches(p, name) {
   }
   return reach.includes(name.length);
 }
-// A pattern of only * and ? (dist/*, src/**) names no program in particular, so it doesn't count: asking on every
-// such path argument would prompt on everyday commands (tar czf x.tgz dist/*).
-const globMatchesRunner = (t) => /[*?[]/.test(t) && !/^[*?]+$/.test(t)
-  && [...RUNNERS].find((r) => globMatches(t.toLowerCase(), r));
+// A pattern with no literal outside its wildcards and brackets (dist/*, src/**, [a-z]*) names no program in
+// particular, so it doesn't count: asking on every such argument would prompt on everyday commands (tar czf x.tgz
+// dist/*, sed 's/[a-z]*$//'). A glob of brackets alone ([g][i][t]) is a known gap.
+// One pass, not a RegExp, which backtracks on a long run of unclosed [ (a hook past its timeout gives no verdict).
+function hasLiteral(t) {
+  let close = -1; // the next ] at or after i, found once going forward
+  for (let i = 0; i < t.length; i++) {
+    if (t[i] === '[') {
+      let j = i + 1 + (t[i + 1] === '!' || t[i + 1] === '^' ? 1 : 0);
+      if (t[j] === ']') j++;
+      if (close < j) { close = t.indexOf(']', j); if (close === -1) return true; } // an unclosed [ is literal
+      i = close;
+    } else if (t[i] !== '*' && t[i] !== '?') return true;
+  }
+  return false;
+}
+const globMatchesRunner = (t) => /[*?[]/.test(t) && hasLiteral(t) && [...RUNNERS].find((r) => globMatches(t.toLowerCase(), r));
 // A substitution splitCommands has already checked (marked with a NUL): in an assignment only its output is kept.
 const CHECKED_SUBSTITUTION = /\0(\$\([^)]*\)|`[^`]*`)/g;
 // The first runner word behind a program the guard doesn't model, or null. Takes commandWords' output and the
@@ -591,7 +611,7 @@ export function runnerBehind(w, env = []) {
     || (NON_RUNNERS.has(w[0]) && !w.slice(1).some((a) => RUNS_PROGRAM[w[0]]?.test(a)));
   // A value read by the command after it (GIT_PAGER="$(…)" git log) may be built by a substitution; on its own, or
   // after export, an assignment keeps the output of a checked one only (branch="$(git branch --show-current)").
-  if (w.length && !RUNNERS.has(w[0]) && globMatchesRunner(w[0])) return globMatchesRunner(w[0]); // /usr/bin/gi? push
+  if (w.length && !RUNNERS.has(w[0]) && globMatchesRunner(w[0])) return `${w[0]}, which can match ${globMatchesRunner(w[0])}`;
   const read = w.length && w[0] !== 'export';
   const values = env.map((v) => v.slice(v.indexOf('=') + 1)).map((v) => (read ? v : v.replace(CHECKED_SUBSTITUTION, '')));
   const scanned = [...values, ...(argsInert ? [] : w[0] === 'export' ? w.slice(1).map((v) => v.replace(CHECKED_SUBSTITUTION, '')) : w.slice(1))];
@@ -604,7 +624,7 @@ export function runnerBehind(w, env = []) {
         for (let n = 2; n <= 6; n++) if (/^-[a-z]+$/.test(base.slice(0, -n)) && RUNNERS.has(base.slice(-n))) return base.slice(-n);
       }
       const g = globMatchesRunner(base);
-      if (g) return g;
+      if (g) return `${t}, which can match ${g}`;
     }
   }
   if (values.some((v) => read && SUBSTITUTION.test(v)) || (!argsInert && scanned.some((a) => SUBSTITUTION.test(a)))) {
