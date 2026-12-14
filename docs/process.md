@@ -130,13 +130,12 @@ This section covers the development workflow. How the product itself handles unt
 **`verify`** — builds and starts the product, exercises the flows a change touches, and reports the steps and what was seen; "don't report success without them." A skeleton until the first code fills in the commands. It is the smoke-test harness, so it has to stay fast and reliable.
 
 **`retro`** — the "compound" step, run at the retro points in `AGENTS.md`. Retros at each merge and each session end catch feedback while it is fresh, including in-session corrections GitHub never sees; the earned-rules bar keeps them from bloating the instructions. The full retro's checklist:
-1. **Collect:** the milestone PRs' Lessons sections and retro comments, maintainers' comments, CI failures, and outcomes: reverts, fix-forwards, PRs closed without merging.
+1. **Collect:** the milestone PRs' Lessons sections and retro comments, maintainers' comments, CI failures, and outcomes: reverts, fix-forwards, PRs closed without merging. **Replay escaped bugs:** for each bug that reached `main` whose introducing PR is known, check whether review flagged it on that PR; if not and that diff was within the small-PR limit, replay it blind (a fresh subagent reviews only its squash commit's diff against `REVIEW.md`, without being told the bug). A bug it still misses goes to step 2 as a candidate diff-triggered check.
 2. **Classify each:** one-off; automate it (test, lint rule, hook — preferred); a diff-triggered check in `REVIEW.md`; or instruction (path-scoped rule first, then `AGENTS.md`, or `CLAUDE.md` if Claude-specific).
 3. **Write it up:** a PR with the `docs/learnings/` entry, plus small, itemized instruction edits with provenance links for earned rules only. Never rewrite a whole file.
 4. **Prune:** keep `AGENTS.md` and `CLAUDE.md` under 200 lines together; remove duplicates, contradictions and stale rules in them, the rules, the skills and `REVIEW.md`'s diff-triggered checks. Accretion in the product's own prompts (adapt) is proposed as an implementation PR (§4).
 5. **Spec drift:** compare the implementation with the acceptance criteria; propose spec amendments as a PR, never silently.
-6. **Replay escaped bugs:** for each bug that reached `main` whose introducing PR is known, check whether review flagged it on the PR that introduced it; if not and that diff was within the small-PR limit, replay it blind: a fresh subagent reviews only its squash commit's diff against `REVIEW.md`, without being told the bug, and if it still misses, propose a diff-triggered check in `REVIEW.md`.
-7. **Record the signals** (§9).
+6. **Record the signals** (§9).
 
 **`spec-reviewer` subagent** — read-only by instruction: its tools are Read, Grep, Glob and Bash, and Bash is meant only for `git diff`, `log` and `show`. It sees the diff and the base ref's `docs/spec.md`, `AGENTS.md` and `REVIEW.md` but not how the code was written, and reports correctness against the spec, any unlisted change to a check or an expected eval answer, and the commit it reviewed. It is told to skip style.
 
