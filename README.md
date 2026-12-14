@@ -14,26 +14,42 @@ Versioned from the `scaffolding-1` tag of genome-nexus-mcp (commit de2c939). The
 
 ## Adopting into an existing repo
 
-You don't need all of it. The pieces fall into four groups; take a group's pieces together, and check what each assumes. (https://github.com/jjgao/agent-workflow-template/issues/11)
+You don't need all of it. The pieces fall into the groups below. Take a group's pieces together, and check what each one assumes. (https://github.com/jjgao/agent-workflow-template/issues/11)
 
 **Stand-alone and cheap.** Each works on its own in any repo:
-- `REVIEW.md`. Assumes local `/code-review` from Claude Code v2.1.333 or later, which reads it from the default branch; the Code Review service applies it in full only on a protected branch.
-- The three-fix-rounds and flaky-test rules ("How work flows" in `AGENTS.md`).
-- Path-scoped rules (`.claude/rules/*.md`), the cheapest way to shrink a large `CLAUDE.md`. They load only when the session opens a matching file; `docs/process.md` §9 says how to keep them found and current.
-- The guard's `git` and `npm` rules (no push to `main`, no force-push, no changes to remotes, identity or push config, prompts before a tag or publish). Assumes repo hooks load: Claude Code run locally, or a cloud session with only this repo attached (`CLAUDE.md`), and Node 20 or later.
+- `REVIEW.md`. Assumes local `/code-review` from Claude Code v2.1.333 or later, which reads it from the default branch. The Code Review service applies it in full only on a protected branch.
+- The three-fix-rounds rule ("How work flows" in `AGENTS.md`).
+- The flaky-test rule. Assumes CI fails on a skipped test (`docs/process.md` §5), which you add with your test runner.
+- Path-scoped rules (`.claude/rules/*.md` with `paths:` frontmatter), the cheapest way to shrink a large `CLAUDE.md`. `docs/process.md` §9 ranks them among the places a rule can go.
+- Footer markers on agent-written text. They cost one line, and the retro and the guard's own-text check both rely on them.
+- The guard, minus the parts listed under public repos below:
+  - pushes only to `origin` and to the agent's `claude/*` branches; no force-push or branch deletion;
+  - no changes to remotes, git identity or push config;
+  - a permission prompt before a merge, release, tag or `npm publish`;
+  - every other `gh api` write and GitHub MCP write denied, and no GitHub writes through `curl` or `wget`.
 
-**Pay off only with the retro.** Each feeds the `retro` skill, so take them together, or none:
+  It assumes:
+  - agent branches are named `claude/*` and the push remote is `origin` (`OWN_BRANCH` and `PUSH_REMOTE` in `guard.mjs`);
+  - Node 20 or later;
+  - repo hooks load. That means Claude Code run locally, or a cloud session with only this repo attached that is not a thread inside a Claude project (`docs/process.md` §5).
+
+  It is one file. To drop part of it, edit `.claude/hooks/guard.mjs` and its tests together.
+
+**Pay off only with the retro.** Each feeds the `retro` skill, so take them together or not at all:
 - the PR template's "Lessons" section and its `Bug introduced by: #N` line;
 - `docs/learnings/` and its signals table;
-- replaying escaped bugs. Assumes squash merges, so a PR is one commit on `main`, and a clone deep enough to `git show` it.
+- replaying escaped bugs. Assumes squash merges, so a PR is one commit on `main` whose subject ends in `(#N)`, and a clone deep enough to `git show` it. A bug whose introducing PR was over about 400 changed lines isn't replayed.
+
+The retro acts only on maintainers' comments (the Trust section of `AGENTS.md`). In a private repo without that section, tell it who counts, e.g. every collaborator.
 
 **For public repos only.** These exist because anyone can comment, and agents post under a maintainer's account (`docs/process.md` §6). In a private repo with trusted collaborators they cost more than they give:
-- the Trust section of `AGENTS.md`, `.claude/trusted-reviewers` and the `author_association` cross-check;
-- footer markers on agent-written text;
-- the rule that only a maintainer adds the `ready` label;
-- the guard's `gh api` and GitHub MCP write allowlist, which limits edits to text the agent wrote. A cloud environment that already refuses `gh pr` and GraphQL covers part of it there, but not locally.
+- the Trust section of `AGENTS.md`, `.claude/trusted-reviewers`, and the `author_association` cross-check;
+- the rule that only a maintainer adds the `ready` label, and the guard's checks on it;
+- the guard's check that an agent edits or deletes only text it wrote (own login and footer).
 
-**For greenfield projects only.** They assume work starts from a spec:
+A cloud environment that already refuses `gh pr` and GraphQL repeats part of the guard there, but not locally.
+
+**For greenfield projects only.** These assume work starts from a spec:
 - gates G0–G2;
 - `docs/spec.md` with acceptance criteria in EARS form;
 - evals and behaviour snapshots (`docs/process.md` §5 and §8).
