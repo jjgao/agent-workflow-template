@@ -3,6 +3,7 @@
 // It matches command patterns, so it is a speed bump against mistakes and injection, not a security boundary.
 // Known gaps, inherent to pattern matching: commands run by other interpreters (python -c, node -e),
 // commands named through variables ($GH), find -exec, process substitution, git aliases already in config,
+// a command passed as one string to a program other than a shell (script -c, watch, su -c, ssh),
 // pushes run in another repository (git -C, --git-dir, GIT_DIR, a fresh clone) whose origin is elsewhere,
 // config keys that run a command other than those in PROTECTED_CONFIG (core.pager, credential.helper, ...),
 // edits to .git/config made without git config (shell redirection, or the Write and Edit tools, which this
@@ -452,7 +453,8 @@ function checkSegment(words, ctx, depth) {
   }
   if (cmd === 'git') return checkGit(args, ctx, env);
   if (cmd === 'gh') return checkGh(args, ctx);
-  if (['npm', 'pnpm', 'yarn', 'bun', 'npx'].includes(cmd)) return checkPackageManager(args);
+  // A package manager can also run a command (npx bash -c …, npm exec), so it falls through to the wrapper scan.
+  if (['npm', 'pnpm', 'yarn', 'bun', 'npx'].includes(cmd)) { const r = checkPackageManager(args); if (r) return r; }
   if (['curl', 'wget', 'http', 'https'].includes(cmd)) return checkHttp(args, cmd);
   // An unknown wrapper (flock, …) may run git, gh, a shell or eval: check from there too.
   const k = wrappedAt(w);
@@ -506,7 +508,7 @@ export function decide(command, ctx, depth = 0) {
     const w = commandWords(dropRedirects(words));
     const k = w.length ? wrappedAt(w) : -1;
     const inner = k > 0 ? commandWords(w.slice(k)) : w;
-    if (inner.length && (BRANCH_CHANGERS(inner) || SHELLS.has(inner[0]) || inner[0] === 'eval')) local = { ...local, branchMayChange: true };
+    if (inner.length && (BRANCH_CHANGERS(inner) || SHELLS.has(inner[0]) || ['eval', 'source', '.'].includes(inner[0]))) local = { ...local, branchMayChange: true };
   }
   return result;
 }
