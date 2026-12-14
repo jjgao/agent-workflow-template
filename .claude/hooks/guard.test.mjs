@@ -466,6 +466,11 @@ test('a shell, git or gh behind a program the guard does not model asks (#15)', 
     // assignments a modelled command, or a later command, runs; one on its own
     'GIT_PAGER="git push origin main" git log', 'GIT_SSH_COMMAND="sh -c x" git fetch', 'export PAGER="sh -c x"; man ls',
     'PAGER="sh -c x"', "PAGER='$(git push origin main)' man ls", "X='`git push`'",
+    // globs, ANSI-C quoting, attached option values and substitutions that build a runner's name or value
+    "ssh host '/usr/bin/gi[t] push origin main'", 'flock /tmp/l /usr/bin/gi? push origin main', '/usr/bin/gi? push origin main',
+    'ssh host "\\$\'g\\\\x69t\' push origin main"', 'man -Pbash x.1', 'man -Hbash ls',
+    'GIT_PAGER="$(printf \'g%st push origin main\' i)" git log',
+    'flock x gi[!x]', 'flock x g[h-j]t', 'flock x ba?h',
   ]) {
     assert.equal(d(cmd), 'ask', cmd);
   }
@@ -476,7 +481,10 @@ test('a shell, git or gh behind a program the guard does not model asks (#15)', 
     'flock x GIT push origin main', 'GIT push origin main', 'GIT_PAGER="sh -c x" git log; git push',
     // other shells, fed by a pipe or a heredoc
     "echo 'git push origin main' | ksh", "ksh <<'EOF'\ngit push origin main\nEOF", 'echo x | tcsh',
-    'fish -c "git push origin main"']) {
+    'fish -c "git push origin main"', "fish --command 'git push origin main'", "fish --command='git push origin main'",
+    "fish -C 'git push origin main'", "fish --init-command='git push origin main' x", "fish --c 'git push origin main'",
+    "bash -Ec 'git push origin main'", "zsh -Gc 'git push origin main'",
+    "BASH x.sh <<EOF\ngit push origin main\nEOF", "/bin/bash x.sh <<EOF\ngit push origin main\nEOF"]) {
     assert.equal(d(cmd), 'deny', cmd);
   }
   // programs that never run an argument as a command, and package-manager commands with no runner word
@@ -487,9 +495,18 @@ test('a shell, git or gh behind a program the guard does not model asks (#15)', 
     'make CC=gcc', 'FOO=bar npm test', 'ls ~/.config/gh', 'grep -rn SHELL=/bin/bash .', 'echo FOO=git',
     'GIT_PAGER=less git log', 'export PATH="$HOME/bin:$PATH"', "awk '{print $1}' x", 'sort --check x',
     // a double-quoted substitution is checked as a command of its own, and an assignment keeps only its output
-    'branch="$(git branch --show-current)"', 'SHA=`git rev-parse HEAD`; echo $SHA', 'python3 -I x.py "${HOME}"']) {
+    'branch="$(git branch --show-current)"', 'SHA=`git rev-parse HEAD`; echo $SHA', 'python3 -I x.py "${HOME}"',
+    'export SHA="$(git rev-parse HEAD)"', 'fish x.fish', 'node x.mjs src/*.ts', 'ls *.md',
+    // an unclosed [ is literal, as in a shell, and must not crash the hook
+    'flock x [flock', "flock x '[a-'", 'flock x [!g]it']) {
     assert.equal(d(cmd), 'pass', cmd);
   }
+  // following every git word is bounded, so a long command still gets a verdict well inside the hook's timeout
+  const start = Date.now();
+  assert.equal(d('flock x ' + 'git '.repeat(20000)), 'deny');
+  assert.equal(d('flock x ' + '*'.repeat(200000) + 'q'), 'pass'); // and so is matching a glob against runner names
+  assert.equal(d('flock x ' + '['.repeat(200000)), 'pass');
+  assert.ok(Date.now() - start < 5000, `took ${Date.now() - start} ms`);
 });
 
 test('the hook timeout in settings.json outlasts the lookup budget', () => {
