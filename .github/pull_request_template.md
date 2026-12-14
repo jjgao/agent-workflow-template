@@ -31,11 +31,13 @@ Closes #  <!-- or "Part of #N" -->
 
 ## Instruction changes
 
-<!-- Edits to AGENTS.md, CLAUDE.md or .claude/**, each with the PR, comment or session it came from. -->
+<!-- Every change to a check: AGENTS.md, CLAUDE.md, REVIEW.md, .claude/**, .github/workflows/**, and tests deleted,
+     skipped or loosened, each with the PR, comment or session it came from. Unlisted ones are reported as Important. -->
 
 ## Reviewer findings
 
-<!-- spec-reviewer output, and what was done about each finding. -->
+<!-- /code-review and spec-reviewer output, the commit each one reviewed, and what was done about each finding.
+     Re-run them if commits landed after that commit. -->
 
 ## Assumptions
 

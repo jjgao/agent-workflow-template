@@ -21,7 +21,7 @@ None yet. The PR that adds or changes the check command (`<CHECK COMMAND>`) upda
 - **Evidence before claims:** a PR that claims a quality or performance gain includes eval or benchmark results showing it.
 - **Small PRs:** about 400 changed lines at most, excluding fixtures, snapshots, eval data, generated code and lockfiles; otherwise split, or explain why not.
 - **Evals may change inside implementation PRs,** but list every change to an existing expected answer in its PR template section.
-- **Instruction changes** (`AGENTS.md`, `CLAUDE.md`, `.claude/**`) come as their own small PR, and each new rule links to the PR, comment or session it came from. Two exceptions: scaffolding PRs, which set up `.claude/**` together with hooks, CI or tooling; and the Commands section, which changes with the commands. <!-- TEMPLATE: if the project ships prompts or model-facing text (server instructions, tool descriptions), say here that changes to it are behaviour changes and go in implementation PRs with the eval comparison. Otherwise delete this sentence. -->
+- **Instruction changes** (`AGENTS.md`, `CLAUDE.md`, `REVIEW.md`, `.claude/**`) come as their own small PR, and each new rule links to the PR, comment or session it came from. Two exceptions: scaffolding PRs, which set up `.claude/**` together with hooks, CI or tooling; and the Commands section, which changes with the commands. <!-- TEMPLATE: if the project ships prompts or model-facing text (server instructions, tool descriptions), say here that changes to it are behaviour changes and go in implementation PRs with the eval comparison. Otherwise delete this sentence. -->
 - **Lessons:** before a PR is ready, note in its "Lessons" section any mistake of your own that GitHub doesn't show.
 
 ## Retro points
