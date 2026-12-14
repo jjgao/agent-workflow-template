@@ -122,11 +122,21 @@ export function splitCommands(cmd) {
         if (src[j] === '\\' && j + 1 < src.length) {
           const e = src[++j];
           const hex = (max) => { const m = src.slice(j + 1, j + 1 + max).match(/^[0-9a-fA-F]+/)?.[0]; if (m) j += m.length; return m; };
-          if (e === 'x' || e === 'u' || e === 'U') {
+          // \x{HH…}: every hex digit, an optional }, the value's low byte.
+          if (e === 'x' && src[j + 1] === '{') {
+            const m = src.slice(j + 2).match(/^[0-9a-fA-F]*/)[0];
+            ansi += String.fromCharCode(parseInt(m || '0', 16) & 0xff);
+            j += 1 + m.length + (src[j + 2 + m.length] === '}' ? 1 : 0);
+          } else if (e === 'x' || e === 'u' || e === 'U') {
             const m = hex(e === 'x' ? 2 : e === 'u' ? 4 : 8);
             ansi += m ? String.fromCodePoint(Math.min(parseInt(m, 16), 0x10ffff)) : `\\${e}`;
           } else if (/[0-7]/.test(e)) { const m = src.slice(j).match(/^[0-7]{1,3}/)[0]; ansi += String.fromCharCode(parseInt(m, 8) & 0xff); j += m.length - 1; }
-          else if (e === 'c' && j + 1 < src.length) ansi += String.fromCharCode(src[++j].toUpperCase().charCodeAt(0) & 0x1f);
+          // \cX is a control character; \c before the closing quote stays as it is, and \c\\ takes both backslashes.
+          else if (e === 'c' && j + 1 < src.length && src[j + 1] !== "'") {
+            if (src[j + 1] === '\\' && src[j + 2] === '\\') j++;
+            const ch = src[++j];
+            ansi += ch === '?' ? '\x7f' : String.fromCharCode(ch.toUpperCase().charCodeAt(0) & 0x1f);
+          }
           else ansi += ({ n: '\n', t: '\t', r: '\r', a: '\x07', b: '\b', e: '\x1b', E: '\x1b', f: '\f', v: '\v' })[e]
             ?? (['\\', "'", '"', '?'].includes(e) ? e : `\\${e}`); // bash keeps the backslash of an unknown escape
         } else ansi += src[j];

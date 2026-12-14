@@ -490,7 +490,9 @@ test('a shell, git or gh behind a program the guard does not model asks (#15)', 
     "BASH x.sh <<EOF\ngit push origin main\nEOF", "/bin/bash x.sh <<EOF\ngit push origin main\nEOF",
     // ANSI-C quoting decoded as bash does: a NUL ends the quoted part, \x takes only hex digits, \u and \c
     "$'gi\\0zz't push origin main", "$'gi\\x00zz't push origin main", "$'gi\\c@zz't push origin main",
-    "$'g\\u0069t' push origin main", "echo $'\\x'; git push origin main", "echo $'\\x7'; git push origin main"]) {
+    "$'g\\u0069t' push origin main", "echo $'\\x'; git push origin main", "echo $'\\x7'; git push origin main",
+    "echo $'\\c'; git push origin main; echo 'x'", "echo $'\\c\\\\'; git push origin main; echo 'x'",
+    "$'\\x{67}it' push origin main", "flock x $'\\x{67}it' push origin main"]) {
     assert.equal(d(cmd), 'deny', cmd);
   }
   // programs that never run an argument as a command, and package-manager commands with no runner word
