@@ -30,7 +30,7 @@ All of these live in the repo and change only through PRs.
 | `.claude/agents/spec-reviewer.md` | Read-only reviewer subagent (§7). |
 | `.claude/settings.json`, `.claude/hooks/` | PreToolUse guard (`guard.mjs`, with tests) and SessionStart sentinel now; Stop hook and dependency install with the first code (§5). |
 | `.claude/trusted-reviewers` | Maintainers' GitHub logins (§6). A file, because the collaborator API is not readable from cloud sessions. |
-| `REVIEW.md` | Review-only rules: what Important, Nit and Pre-existing mean here, what to skip, what to always check, and diff-triggered checks from retros (§5, §7). |
+| `REVIEW.md` | Review-only rules: what Important, Nit and Pre-existing mean here, what to skip, what to always check, and diff-triggered checks (§5, §7). |
 | `.github/workflows/` | CI on every PR and the weekly live check (§5). |
 | `.github/pull_request_template.md` | Linked issue; what and why; criteria covered; commands run with their results; eval report (§8); evidence for any claimed improvement; snapshot changes; changed expected answers; instruction changes; reviewer findings; assumptions; lessons (§7). |
 | `docs/learnings/` | One entry per milestone retro: the lessons kept, each linked to the PR or comment that motivated it, and the signals table (§9). |
@@ -88,7 +88,7 @@ The ruleset stops direct pushes but not merges: the agent acts as a maintainer's
 
 **Guard tests** run in CI on every PR (`.github/workflows/guard-tests.yml`).
 
-**Checks out of reach of the change they judge.** "If a change can modify the check that judges it, the check is broken." So the trust list is read from `main` (§6); `REVIEW.md` is read by `/code-review` and Code Review from the default branch, never from the PR; `spec-reviewer` reads the spec, `AGENTS.md` and `REVIEW.md` from the base ref; and a PR that changes a check (hooks and their tests, workflows, agents, skills, instructions, expected eval answers, deleted or loosened tests) must list it, or the reviewers report it as Important. Gaps: the hooks and the subagent's own definition load from the working tree, and CI runs the branch's copy of the guard tests, so a PR can change both a check and its test. Instruction changes come as their own small PR (`AGENTS.md`), and every check change is listed in the PR description, for a maintainer to read.
+**Checks out of reach of the change they judge.** "If a change can modify the check that judges it, the check is broken." So the trust list is read from `main` (§6); `REVIEW.md` is read by `/code-review` and Code Review from the default branch, never from the PR; `spec-reviewer` reads the spec, `AGENTS.md` and `REVIEW.md` from the base ref; and a PR that changes a check (`.claude/**`, including `settings.json` and `trusted-reviewers`; workflows; `REVIEW.md`, `AGENTS.md`, `CLAUDE.md`; expected eval answers; deleted or loosened tests) must list it, or the reviewers report it as Important. Gaps: the hooks and the subagent's own definition load from the working tree, and CI runs the branch's copy of the guard tests, so a PR can change both a check and its test. Instruction changes come as their own small PR (`AGENTS.md`), and every check change is listed in the PR description, for a maintainer to read.
 
 **Weekly live check** (scheduled workflow): a script calls the tools directly against the live API, with no model and no Anthropic key, and opens an issue on any drift.
 
@@ -131,7 +131,7 @@ This section covers the development workflow. How the product itself handles unt
 
 **`spec-reviewer` subagent** — read-only by instruction: its tools are Read, Grep, Glob and Bash, and Bash is meant only for `git diff`, `log` and `show`. It sees the diff and the base ref's `docs/spec.md`, `AGENTS.md` and `REVIEW.md` but not how the code was written, and reports correctness against the spec, any unlisted change to a check or an expected eval answer, and the commit it reviewed. It is told to skip style.
 
-**`/code-review`** — the bug-finding reviewer, run before each PR beside `spec-reviewer`, which checks the spec and the rules instead. It follows the root `REVIEW.md` from `main`. Findings use one scale across both: Important, Nit, Pre-existing (a bug the change didn't introduce, which the PR isn't held to). *[from the verification post]* Tune these two (`REVIEW.md`, the subagent's prompt) rather than stacking a third reviewer, and in later rounds review only the new commits without reopening resolved findings.
+**`/code-review`** — the bug-finding reviewer, run before each PR beside `spec-reviewer`, which checks the spec and the rules instead. It follows the root `REVIEW.md` from `main`. Findings use one scale across both: Important, Nit, Pre-existing (a bug the change didn't introduce, which the PR isn't held to). *[from Osmani, "How the Claude Code team thinks about verification"; see Sources]* Tune these two (`REVIEW.md`, the subagent's prompt) rather than stacking a third reviewer, and in later rounds review only the new commits without reopening resolved findings.
 
 Evals for `retro` itself are deferred.
 
