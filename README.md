@@ -43,7 +43,7 @@ You don't need all of it. The pieces fall into the groups below; check what each
 - `docs/learnings/` and its signals table;
 - replaying escaped bugs. Assumes squash merges, so a PR is one commit on `main` whose subject ends in `(#N)`, and a clone deep enough to `git show` it. A bug whose introducing PR was over about 400 changed lines isn't replayed.
 
-The retro acts only on maintainers' comments (the Trust section of `AGENTS.md`). In a private repo without that section, edit step 2 of `.claude/skills/retro/SKILL.md` to say who counts, e.g. every collaborator.
+The retro acts only on maintainers' comments (the Trust section of `AGENTS.md`). In a private repo without that section, edit step 2 of `.claude/skills/retro/SKILL.md` to say who counts, e.g. every collaborator. The retro skill and `CLAUDE.md` also tell subagent briefs to include the Trust rules from `AGENTS.md`, so keep a short Trust section for that, or change those references too.
 
 **For public repos only.** These exist because anyone can comment, and agents post under a maintainer's account (`docs/process.md` §6). In a private repo with trusted collaborators they cost more than they give:
 - the Trust section of `AGENTS.md`, `.claude/trusted-reviewers`, and the `author_association` cross-check;
