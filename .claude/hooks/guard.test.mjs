@@ -426,7 +426,7 @@ test('setting an upstream earlier in the command denies a later bare push', () =
     // a nested shell's branch or upstream change isn't visible to the segments after it
     'bash -c "git fetch --set-upstream https://example.com/x.git claude/x"; git push', 'bash -c "git checkout main"; git push',
     'eval git checkout main; git push', 'sh ./switch.sh && git push', "bash <<'EOF'\ngit checkout main\nEOF\ngit push",
-    'source ./switch.sh; git push', '. ./switch.sh && git push', 'git stash branch main; git push']) {
+    'source ./switch.sh; git push', '. ./switch.sh && git push', 'git stash branch main; git push', 'git --namespace stash stash branch main; git push']) {
     assert.equal(d(cmd), 'deny', cmd);
   }
   assert.equal(d('git fetch --set-upstream origin claude/x && git push origin claude/x'), 'pass'); // explicit refspec

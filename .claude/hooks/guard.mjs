@@ -471,7 +471,7 @@ function checkSegment(words, ctx, depth) {
 const setsUpstream = (a, opt) => a.length >= 5 && opt.startsWith(a.split('=')[0]);
 const BRANCH_CHANGERS = (w) => ['cd', 'pushd', 'popd'].includes(w[0])
   || (w[0] === 'git' && w.some((a) => ['switch', 'worktree', 'symbolic-ref'].includes(a)))
-  || (w[0] === 'git' && w.includes('stash') && w[w.indexOf('stash') + 1] === 'branch')
+  || (w[0] === 'git' && w.some((a, i) => a === 'stash' && w[i + 1] === 'branch'))
   || (w[0] === 'git' && (w.includes('fetch') || w.includes('pull')) && w.some((a) => setsUpstream(a, '--set-upstream')))
   || (w[0] === 'git' && w.includes('branch') && w.some((a) => /^-[a-zA-Z]*u/.test(a) || setsUpstream(a, '--set-upstream-to')))
   || (w[0] === 'git' && w.includes('branch') && w.some((a) => /^(-m|-M|--move|-c|-C|--copy)$/.test(a)))
