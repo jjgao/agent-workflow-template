@@ -432,6 +432,8 @@ test('setting an upstream earlier in the command denies a later bare push', () =
   assert.equal(d('git fetch --set-upstream origin claude/x && git push origin claude/x'), 'pass'); // explicit refspec
   assert.equal(d('git fetch origin && git push'), 'pass');
   assert.equal(d('git branch -a && git push'), 'pass');
+  // other stash subcommands don't switch branch; "branch" as a pathspec isn't the subcommand
+  for (const cmd of ['git stash && git push', 'git stash pop; git push', 'git stash push -- branch; git push']) assert.equal(d(cmd), 'pass', cmd);
   assert.equal(d('bash -c "npm test" && git push origin claude/x'), 'pass'); // explicit refspec after a nested shell
   for (const cmd of ['ls -l /bin/sh', 'apt-get install -y bash', 'file /bin/sh /bin/bash', 'ls git']) assert.equal(d(cmd), 'pass', cmd);
 });

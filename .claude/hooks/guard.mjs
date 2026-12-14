@@ -471,7 +471,7 @@ function checkSegment(words, ctx, depth) {
 const setsUpstream = (a, opt) => a.length >= 5 && opt.startsWith(a.split('=')[0]);
 const BRANCH_CHANGERS = (w) => ['cd', 'pushd', 'popd'].includes(w[0])
   || (w[0] === 'git' && w.some((a) => ['switch', 'worktree', 'symbolic-ref'].includes(a)))
-  || (w[0] === 'git' && w.includes('stash') && w.includes('branch'))
+  || (w[0] === 'git' && w.includes('stash') && w[w.indexOf('stash') + 1] === 'branch')
   || (w[0] === 'git' && (w.includes('fetch') || w.includes('pull')) && w.some((a) => setsUpstream(a, '--set-upstream')))
   || (w[0] === 'git' && w.includes('branch') && w.some((a) => /^-[a-zA-Z]*u/.test(a) || setsUpstream(a, '--set-upstream-to')))
   || (w[0] === 'git' && w.includes('branch') && w.some((a) => /^(-m|-M|--move|-c|-C|--copy)$/.test(a)))
@@ -485,8 +485,9 @@ export function decide(command, ctx, depth = 0) {
     if (r?.decision === 'ask' && !result) result = r;
     return false;
   };
-  // Heredoc bodies fed to a shell are commands too. A nested shell (here, `bash -c`, `eval`, `source` or a script passed to a shell) may change
-  // the branch or upstream for the commands after it, and its checks don't reach them, so count it as a change.
+  // Heredoc bodies fed to a shell are commands too. A nested shell (a heredoc here; `bash -c`, `eval`, `source` or a
+  // script passed to a shell in the loop below) may change the branch or upstream for the commands after it, and its
+  // checks don't reach them, so count it as a change.
   let nested = false;
   for (const { opener, body } of stripHeredocs(command).bodies) {
     if (/(^|[|;&(]\s*)(sudo\s+)?(ba|z|da)?sh\b/.test(opener)) {
