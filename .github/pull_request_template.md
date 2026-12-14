@@ -31,7 +31,8 @@ Closes #  <!-- or "Part of #N" -->
 
 ## Instruction changes
 
-<!-- Edits to AGENTS.md, CLAUDE.md or .claude/**, each with the PR, comment or session it came from. -->
+<!-- Every change to a check: AGENTS.md, CLAUDE.md, REVIEW.md, .claude/**, .github/workflows/**, and tests deleted,
+     skipped or loosened, each with the PR, comment or session it came from. Unlisted ones are reported as Important. -->
 
 ## Reviewer findings
 

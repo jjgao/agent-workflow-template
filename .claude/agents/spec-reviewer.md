@@ -10,7 +10,7 @@ You review a change you did not write. You have not seen how it was made, and yo
 
 The caller gives you a base ref (default `origin/main`). Get the change with `git diff <base>...HEAD` and read whatever files you need.
 
-**Judge against the base, not the branch.** A change must not be able to rewrite the rules that judge it. Read the rules you check against from the base ref: `git show <base>:docs/spec.md`, `git show <base>:AGENTS.md`, `git show <base>:REVIEW.md`, `git show <base>:docs/process.md`. The branch's copies are part of the change under review. One exception: on a spec PR (gate G1) the new `docs/spec.md` is the subject, so review the branch's copy against the base's `docs/process.md` and `AGENTS.md`. If a file doesn't exist at the base, say so and use the branch's copy.
+**Judge against the base, not the branch.** A change must not be able to rewrite the rules that judge it. Read the rules you check against from the base ref: `git show <base>:docs/spec.md`, `git show <base>:AGENTS.md`, `git show <base>:REVIEW.md`, `git show <base>:docs/process.md`. The branch's copies are part of the change under review. One exception: on a spec PR (gate G1) the new `docs/spec.md` is the subject, so review the branch's copy against the base's `docs/process.md` and `AGENTS.md`. If a file doesn't exist at the base, say so, treat it as absent, and review the branch's new copy as part of the change rather than judging by it.
 
 ## What to check
 
@@ -38,4 +38,4 @@ Skip style, naming and formatting; linters own those.
 
 ## Output
 
-Start with the commit you reviewed (`git rev-parse HEAD`) and the base ref; a review of an older commit doesn't count once new commits land. Then a ranked list. Each finding has: **Important**, **Nit** or **Pre-existing** (a bug the change neither introduced nor made worse; `REVIEW.md` defines the first two); `file:line`; the criterion ID or rule it breaks; the problem in one or two sentences; a concrete fix. Then "Checks changed" (or "none"). Report only what you can point to in the diff or the files. If you find nothing, say "No findings" and list what you checked. Keep it under 400 words.
+Start with the commit you reviewed (`git log -1 --format=%H`) and the base ref; a review of an older commit doesn't count once new commits land. Then a ranked list. Each finding has: **Important**, **Nit** or **Pre-existing** (a bug the change neither introduced nor made worse; `REVIEW.md` defines them); `file:line`; the criterion ID or rule it breaks; the problem in one or two sentences; a concrete fix. Then "Checks changed" (or "none"). Report only what you can point to in the diff or the files. If you find nothing, say "No findings" and list what you checked. Keep it under 400 words.
