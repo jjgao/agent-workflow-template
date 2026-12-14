@@ -55,7 +55,7 @@ test('heredoc bodies are not commands', () => {
 });
 
 test('nested and wrapped commands are checked', () => {
-  for (const cmd of ['bash -c "git push origin main"', 'eval git push origin main', 'X=1 env git push origin main',
+  for (const cmd of ['bash -c "git push origin main"', 'flock /tmp/l bash -c "git push origin main"', 'flock /tmp/l eval git push origin main', 'eval git push origin main', 'X=1 env git push origin main',
     'echo $(gh api -X PUT repos/o/r/pulls/2/merge)', 'for i in 1 2; do git push origin main && break; done',
     'echo "$(gh secret set FOO)"']) {
     assert.notEqual(d(cmd), 'pass', cmd);
@@ -425,13 +425,15 @@ test('setting an upstream earlier in the command denies a later bare push', () =
     'git pull --set-upstream https://example.com/x.git claude/x && git push',
     // a nested shell's branch or upstream change isn't visible to the segments after it
     'bash -c "git fetch --set-upstream https://example.com/x.git claude/x"; git push', 'bash -c "git checkout main"; git push',
-    'eval git checkout main; git push', 'sh ./switch.sh && git push', "bash <<'EOF'\ngit checkout main\nEOF\ngit push"]) {
+    'eval git checkout main; git push', 'sh ./switch.sh && git push', "bash <<'EOF'\ngit checkout main\nEOF\ngit push",
+    'flock /tmp/l git fetch --set-upstream https://example.com/x.git x; git push', 'flock /tmp/l bash -c "git checkout main"; git push']) {
     assert.equal(d(cmd), 'deny', cmd);
   }
   assert.equal(d('git fetch --set-upstream origin claude/x && git push origin claude/x'), 'pass'); // explicit refspec
   assert.equal(d('git fetch origin && git push'), 'pass');
   assert.equal(d('git branch -a && git push'), 'pass');
   assert.equal(d('bash -c "npm test" && git push origin claude/x'), 'pass'); // explicit refspec after a nested shell
+  for (const cmd of ['ls -l /bin/sh', 'apt-get install -y bash', 'file /bin/sh /bin/bash', 'ls git']) assert.equal(d(cmd), 'pass', cmd);
 });
 
 test('a lookup killed by a signal other than the timeout says so', () => {

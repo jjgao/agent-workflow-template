@@ -454,12 +454,21 @@ function checkSegment(words, ctx, depth) {
   if (cmd === 'gh') return checkGh(args, ctx);
   if (['npm', 'pnpm', 'yarn', 'bun', 'npx'].includes(cmd)) return checkPackageManager(args);
   if (['curl', 'wget', 'http', 'https'].includes(cmd)) return checkHttp(args, cmd);
-  // An unknown wrapper (setsid, flock, …) may run git or gh: check from there too.
-  if (!PRINTERS.has(cmd)) {
-    const k = args.findIndex((a) => ['git', 'gh'].includes(a.split('/').pop()));
-    if (k !== -1) return checkSegment([...env, ...args.slice(k)], ctx, depth);
-  }
+  // An unknown wrapper (flock, …) may run git, gh, a shell or eval: check from there too.
+  const k = wrappedAt(w);
+  if (k > 0) return checkSegment([...env, ...w.slice(k)], ctx, depth);
   return null;
+}
+
+// Where an unknown wrapper's wrapped command starts (flock /tmp/l git push → 2), or -1.
+const WRAPPED = new Set(['git', 'gh', 'eval', ...SHELLS]);
+function wrappedAt(w) {
+  if (PRINTERS.has(w[0]) || WRAPPED.has(w[0])) return -1;
+  // A shell or eval counts only with a word after it, so `ls /bin/sh` is not read as running a shell.
+  return w.findIndex((a, i) => {
+    const base = a.split('/').pop();
+    return i > 0 && WRAPPED.has(base) && (base === 'git' || base === 'gh' || i + 1 < w.length);
+  });
 }
 
 // Also commands that set a branch's upstream, which a later bare push reads: the hook reads config before any of
@@ -495,7 +504,9 @@ export function decide(command, ctx, depth = 0) {
     const r = checkSegment(words, local, depth);
     if (take(r)) return r;
     const w = commandWords(dropRedirects(words));
-    if (w.length && (BRANCH_CHANGERS(w) || SHELLS.has(w[0]) || w[0] === 'eval')) local = { ...local, branchMayChange: true };
+    const k = w.length ? wrappedAt(w) : -1;
+    const inner = k > 0 ? commandWords(w.slice(k)) : w;
+    if (inner.length && (BRANCH_CHANGERS(inner) || SHELLS.has(inner[0]) || inner[0] === 'eval')) local = { ...local, branchMayChange: true };
   }
   return result;
 }
