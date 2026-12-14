@@ -514,6 +514,8 @@ test('a shell, git or gh behind a program the guard does not model asks (#15)', 
   assert.equal(d('flock x ' + '*?'.repeat(100000) + 'q'), 'pass'); // and so is matching a glob against runner names
   assert.equal(d('flock x ' + '['.repeat(200000)), 'pass');
   assert.ok(Date.now() - start < 5000, `took ${Date.now() - start} ms`);
+  // a prompt that quotes a word from the command stays short
+  assert.ok(decide('flock x ' + '*'.repeat(50000) + 'gi?', ctx).reason.length < 300);
 });
 
 test('the hook timeout in settings.json outlasts the lookup budget', () => {

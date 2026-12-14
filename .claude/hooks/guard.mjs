@@ -517,7 +517,7 @@ function checkSegment(words, ctx, depth) {
 function askRunner(w, env) {
   const runner = runnerBehind(w, env);
   if (!runner) return null;
-  return ask(`can't tell whether ${w[0] ?? 'this assignment'} runs ${runner}; run it directly so the guard can check it (https://github.com/jjgao/agent-workflow-template/issues/15)`);
+  return ask(`can't tell whether ${w[0] === undefined ? 'this assignment' : clip(w[0])} runs ${runner}; run it directly so the guard can check it (https://github.com/jjgao/agent-workflow-template/issues/15)`);
 }
 
 // The VAR=value words before the command word (commandWords drops them with any wrappers); later ones are arguments.
@@ -599,6 +599,8 @@ function hasLiteral(t) {
   }
   return false;
 }
+// Keeps a prompt short when it quotes a word from the command.
+const clip = (t) => (t.length > 60 ? `${t.slice(0, 57)}...` : t);
 const globMatchesRunner = (t) => /[*?[]/.test(t) && hasLiteral(t) && [...RUNNERS].find((r) => globMatches(t.toLowerCase(), r));
 // A substitution splitCommands has already checked (marked with a NUL): in an assignment only its output is kept.
 const CHECKED_SUBSTITUTION = /\0(\$\([^)]*\)|`[^`]*`)/g;
@@ -611,7 +613,7 @@ export function runnerBehind(w, env = []) {
     || (NON_RUNNERS.has(w[0]) && !w.slice(1).some((a) => RUNS_PROGRAM[w[0]]?.test(a)));
   // A value read by the command after it (GIT_PAGER="$(…)" git log) may be built by a substitution; on its own, or
   // after export, an assignment keeps the output of a checked one only (branch="$(git branch --show-current)").
-  if (w.length && !RUNNERS.has(w[0]) && globMatchesRunner(w[0])) return `${w[0]}, which can match ${globMatchesRunner(w[0])}`;
+  if (w.length && !RUNNERS.has(w[0]) && globMatchesRunner(w[0])) return `${clip(w[0])}, which can match ${globMatchesRunner(w[0])}`;
   const read = w.length && w[0] !== 'export';
   const values = env.map((v) => v.slice(v.indexOf('=') + 1)).map((v) => (read ? v : v.replace(CHECKED_SUBSTITUTION, '')));
   const scanned = [...values, ...(argsInert ? [] : w[0] === 'export' ? w.slice(1).map((v) => v.replace(CHECKED_SUBSTITUTION, '')) : w.slice(1))];
@@ -624,7 +626,7 @@ export function runnerBehind(w, env = []) {
         for (let n = 2; n <= 6; n++) if (/^-[a-z]+$/.test(base.slice(0, -n)) && RUNNERS.has(base.slice(-n))) return base.slice(-n);
       }
       const g = globMatchesRunner(base);
-      if (g) return `${t}, which can match ${g}`;
+      if (g) return `${clip(t)}, which can match ${g}`;
     }
   }
   if (values.some((v) => read && SUBSTITUTION.test(v)) || (!argsInert && scanned.some((a) => SUBSTITUTION.test(a)))) {
