@@ -3,6 +3,10 @@
 // It matches command patterns, so it is a speed bump against mistakes and injection, not a security boundary.
 // Known gaps, inherent to pattern matching: commands run by other interpreters (python -c, node -e),
 // commands named through variables ($GH), find -exec, process substitution, git aliases already in config,
+// a command passed as one string to a program other than a shell (script -c, watch, su -c, ssh), a shell or eval
+// run by an unknown wrapper (flock /tmp/l bash -c …), anything run by a package manager (npx bash -c …, npm exec --
+// git push …), a branch or upstream change made through either, or by a program run directly (./switch.sh, make)
+// (https://github.com/jjgao/agent-workflow-template/issues/15),
 // pushes run in another repository (git -C, --git-dir, GIT_DIR, a fresh clone) whose origin is elsewhere,
 // config keys that run a command other than those in PROTECTED_CONFIG (core.pager, credential.helper, ...),
 // edits to .git/config made without git config (shell redirection, or the Write and Edit tools, which this
@@ -202,15 +206,14 @@ function checkGitPush(args, ctx, gitDir) {
   if (positional.length && positional[0] !== PUSH_REMOTE) return deny(`push only to the ${PUSH_REMOTE} remote, not "${positional[0]}"`);
   // A bare push takes its remote from config, which other commands can set (git fetch --set-upstream <url>), so look it up.
   if (!positional.length) {
-    let remote = '';
-    try { remote = ctx.pushRemote(gitDir, ctx.currentBranch(gitDir) || ''); } catch { /* denied below */ }
-    if (remote !== PUSH_REMOTE) return deny(`this branch pushes to "${remote || 'an unknown remote'}"; push with git push ${PUSH_REMOTE} claude/*`);
+    const remote = ctx.pushRemote(gitDir, ctx.currentBranch(gitDir));
+    if (remote !== PUSH_REMOTE) return deny(`this branch pushes to "${remote}"; push with git push ${PUSH_REMOTE} claude/*`);
   }
   if (positional.some((p) => UNSAFE_REF.test(p))) return deny('write the remote and branch literally in git push, so the guard can check them');
   const refspecs = positional.slice(1);
   const implicit = !refspecs.length || refspecs.some((s) => /^(HEAD|@)(:|$)/.test(s));
   if (implicit && ctx.branchMayChange) {
-    return deny('this command changes directory or branch before pushing; push with an explicit claude/* refspec');
+    return deny('this command changes directory, branch or upstream before pushing; push with git push origin claude/*');
   }
   if (!refspecs.length) refspecs.push(ctx.currentBranch(gitDir) || '');
   let tagPush = false;
@@ -250,7 +253,12 @@ function checkGit(args, ctx, env = []) {
   }
   const sub = args[i];
   const rest = args.slice(i + 1);
-  if (sub === 'push') return checkGitPush(rest, ctx, gitDir);
+  if (sub === 'push') {
+    // A branch or remote that couldn't be read is unknown, never a default that passes.
+    try { return checkGitPush(rest, ctx, gitDir); } catch (e) {
+      return deny(`couldn't tell where this push goes (${e.message}); push with git push ${PUSH_REMOTE} claude/*`);
+    }
+  }
   // Other ways to push that skip checkGitPush's remote, branch and force checks; use git push origin claude/*.
   if (sub === 'send-pack' || sub === 'http-push' || (sub === 'subtree' && rest.includes('push'))) {
     return deny(`git ${sub === 'subtree' ? 'subtree push' : sub} is not allowed; push with git push origin claude/*`);
@@ -376,7 +384,9 @@ function checkGhApi(args, ctx) {
     if (m === method && pat.test(endpoint)) {
       let post;
       let me;
-      try { post = ctx.fetchPost(target(endpoint)); me = ctx.ownLogin(); } catch { return deny(`could not read ${target(endpoint)} to check who wrote it`); }
+      try { post = ctx.fetchPost(target(endpoint)); me = ctx.ownLogin(); } catch (e) {
+        return deny(`couldn't read ${target(endpoint)} or this account's login to check who wrote it (${e.message})`);
+      }
       if (!me || post.login !== me) return deny('only change posts and PRs written from this account');
       return isAgentText(post.body) ? null : deny('only change posts and PRs an agent wrote (no agent footer found)');
     }
@@ -456,8 +466,14 @@ function checkSegment(words, ctx, depth) {
   return null;
 }
 
+// Also commands that set a branch's upstream, which a later bare push reads: the hook reads config before any of
+// the command runs, so `git fetch --set-upstream <url> && git push` would pass. git takes option prefixes.
+const setsUpstream = (a, opt) => a.length >= 5 && opt.startsWith(a.split('=')[0]);
 const BRANCH_CHANGERS = (w) => ['cd', 'pushd', 'popd'].includes(w[0])
   || (w[0] === 'git' && w.some((a) => ['switch', 'worktree', 'symbolic-ref'].includes(a)))
+  || (w[0] === 'git' && w.some((a, i) => a === 'stash' && w[i + 1] === 'branch'))
+  || (w[0] === 'git' && (w.includes('fetch') || w.includes('pull')) && w.some((a) => setsUpstream(a, '--set-upstream')))
+  || (w[0] === 'git' && w.includes('branch') && w.some((a) => /^-[a-zA-Z]*u/.test(a) || setsUpstream(a, '--set-upstream-to')))
   || (w[0] === 'git' && w.includes('branch') && w.some((a) => /^(-m|-M|--move|-c|-C|--copy)$/.test(a)))
   || (w[0] === 'git' && w.includes('checkout') && (!w.includes('--') || w.some((a) => /^(-b|-B|--orphan|--detach)$/.test(a))));
 
@@ -469,19 +485,23 @@ export function decide(command, ctx, depth = 0) {
     if (r?.decision === 'ask' && !result) result = r;
     return false;
   };
-  // Heredoc bodies fed to a shell are commands too.
+  // Heredoc bodies fed to a shell are commands too. A nested shell (a heredoc here; `bash -c`, `eval`, `source` or a
+  // script passed to a shell in the loop below) may change the branch or upstream for the commands after it, and its
+  // checks don't reach them, so count it as a change.
+  let nested = false;
   for (const { opener, body } of stripHeredocs(command).bodies) {
     if (/(^|[|;&(]\s*)(sudo\s+)?(ba|z|da)?sh\b/.test(opener)) {
+      nested = true;
       const r = depth < 4 ? decide(body, ctx, depth + 1) : deny('nesting too deep');
       if (take(r)) return r;
     }
   }
-  let local = { ...ctx, branchMayChange: ctx.branchMayChange || false };
+  let local = { ...ctx, branchMayChange: ctx.branchMayChange || nested };
   for (const words of splitCommands(command)) {
     const r = checkSegment(words, local, depth);
     if (take(r)) return r;
     const w = commandWords(dropRedirects(words));
-    if (w.length && BRANCH_CHANGERS(w)) local = { ...local, branchMayChange: true };
+    if (w.length && (BRANCH_CHANGERS(w) || SHELLS.has(w[0]) || ['eval', 'source', '.'].includes(w[0]))) local = { ...local, branchMayChange: true };
   }
   return result;
 }
@@ -503,8 +523,8 @@ export function decideMcp(toolName, input, ctx) {
   if (tool === 'merge_pull_request') return ask('merging needs a maintainer\'s request for this PR in the session (AGENTS.md: Never)');
   if (['create_or_update_file', 'push_files', 'create_branch'].includes(tool)) {
     const target = `${input?.owner}/${input?.repo}`.toLowerCase();
-    let origin = '';
-    try { origin = ctx.originRepo(); } catch { /* falls through to deny */ }
+    let origin;
+    try { origin = ctx.originRepo(); } catch (e) { return deny(`couldn't read the ${PUSH_REMOTE} remote to check where this write goes (${e.message})`); }
     if (!origin || target !== origin) return deny(`write only to the ${PUSH_REMOTE} repository${origin ? ` (${origin})` : ''}, not "${target}"`);
     const branch = String(input?.branch ?? '');
     if (PROTECTED_BRANCH.test(branch)) return deny(`pushing to ${branch} is not allowed; open a PR`);
@@ -520,31 +540,58 @@ export function decideMcp(toolName, input, ctx) {
       const me = ctx.ownLogin();
       if (!me || post.login !== me) return deny('only change posts and PRs written from this account');
       return isAgentText(post.body) ? null : deny('only change posts and PRs an agent wrote (no agent footer found)');
-    } catch { return deny('could not read the issue to check who wrote it'); }
+    } catch (e) { return deny(`couldn't read the issue or this account's login to check who wrote it (${e.message})`); }
   }
   return deny(`${tool} is not on the guard's allowlist (docs/process.md §5)`);
 }
 
-function defaultContext(cwd) {
+// Every git and gh lookup in one hook run shares one time budget, below the hook's timeout in .claude/settings.json:
+// a hook that times out gives no verdict, and the whole command then runs. Each lookup runs at most once per hook
+// run, is killed with SIGKILL (a child can ignore SIGTERM), and throws when it fails or the budget is spent; every
+// caller denies on a throw. (https://github.com/jjgao/agent-workflow-template/issues/9)
+export const LOOKUP_BUDGET_MS = 20000;
+const CALL_CAP_MS = 15000;
+
+export function defaultContext(cwd, { budgetMs = LOOKUP_BUDGET_MS, exec = execFileSync, now = Date.now } = {}) {
+  const deadline = now() + budgetMs;
+  const results = new Map();
+  const run = (file, args, opts = {}) => {
+    const key = JSON.stringify([file, args]);
+    if (!results.has(key)) {
+      const what = `${file} ${(args[0] === '-C' ? args.slice(2) : args).join(' ')}`;
+      const left = deadline - now();
+      let r;
+      if (left <= 0) r = { err: Object.assign(new Error(`ran out of time before \`${what}\``), { status: null }) };
+      else {
+        try {
+          r = { out: exec(file, args, { encoding: 'utf8', ...opts, timeout: Math.min(CALL_CAP_MS, left), killSignal: 'SIGKILL' }) };
+        } catch (e) {
+          const why = e.code === 'ETIMEDOUT' ? 'timed out' : e.signal ? `was killed by ${e.signal}` : e.status != null ? `exited ${e.status}` : 'failed';
+          r = { err: Object.assign(new Error(`\`${what}\` ${why}`), { status: e.status ?? null }) };
+        }
+      }
+      results.set(key, r);
+    }
+    const r = results.get(key);
+    if (r.err) throw r.err;
+    return r.out;
+  };
   return {
     cwd,
-    currentBranch: (dir) => {
-      try {
-        return execFileSync('git', ['-C', dir || cwd, 'rev-parse', '--abbrev-ref', 'HEAD'], { encoding: 'utf8', timeout: 15000 }).trim();
-      } catch { return ''; }
-    },
+    currentBranch: (dir) => run('git', ['-C', dir || cwd, 'rev-parse', '--abbrev-ref', 'HEAD']).trim(),
     // The remote a bare `git push` would use: branch.<b>.pushRemote, remote.pushDefault, branch.<b>.remote, else origin.
+    // Exit status 1 means the key is unset; any other failure leaves the remote unknown.
     pushRemote: (dir, branch) => {
       const get = (key) => {
-        try { return execFileSync('git', ['-C', dir || cwd, 'config', '--get', key], { encoding: 'utf8', timeout: 15000, stdio: ['ignore', 'pipe', 'ignore'] }).trim(); } catch { return ''; }
+        try { return run('git', ['-C', dir || cwd, 'config', '--get', key], { stdio: ['ignore', 'pipe', 'ignore'] }).trim(); }
+        catch (e) { if (e.status === 1) return ''; throw e; }
       };
       return get(`branch.${branch}.pushRemote`) || get('remote.pushDefault') || get(`branch.${branch}.remote`) || 'origin';
     },
-    fetchPost: (endpoint) => JSON.parse(execFileSync('gh', ['api', endpoint, '--jq', '{body: (.body // ""), login: .user.login}'],
-      { encoding: 'utf8', timeout: 15000 })),
+    fetchPost: (endpoint) => JSON.parse(run('gh', ['api', endpoint, '--jq', '{body: (.body // ""), login: .user.login}'])),
     // the project's origin, not the hook's cwd, which may be a nested clone of another repository
-    originRepo: () => repoFromUrl(execFileSync('git', ['-C', process.env.CLAUDE_PROJECT_DIR || cwd, 'remote', 'get-url', PUSH_REMOTE], { encoding: 'utf8', timeout: 15000 })),
-    ownLogin: () => execFileSync('gh', ['api', 'user', '--jq', '.login'], { encoding: 'utf8', timeout: 15000 }).trim(),
+    originRepo: () => repoFromUrl(run('git', ['-C', process.env.CLAUDE_PROJECT_DIR || cwd, 'remote', 'get-url', PUSH_REMOTE])),
+    ownLogin: () => run('gh', ['api', 'user', '--jq', '.login']).trim(),
   };
 }
 
