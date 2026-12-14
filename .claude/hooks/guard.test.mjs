@@ -465,7 +465,7 @@ test('a shell, git or gh behind a program the guard does not model asks (#15)', 
     'ssh host "gi\\$(:)t push"', "ssh host 'gi`:`t push'",
     // assignments a modelled command, or a later command, runs; one on its own
     'GIT_PAGER="git push origin main" git log', 'GIT_SSH_COMMAND="sh -c x" git fetch', 'export PAGER="sh -c x"; man ls',
-    'PAGER="sh -c x"',
+    'PAGER="sh -c x"', "PAGER='$(git push origin main)' man ls", "X='`git push`'",
   ]) {
     assert.equal(d(cmd), 'ask', cmd);
   }
@@ -485,7 +485,9 @@ test('a shell, git or gh behind a program the guard does not model asks (#15)', 
     'sort -u gh.txt', 'tail -f log | grep git', 'make test', 'python3 -I tool.py', 'nohup git push origin claude/x',
     'timeout 5 git status', 'sudo apt-get update', 'command -v git', 'rg "git push" docs/', 'man git', 'less README.md',
     'make CC=gcc', 'FOO=bar npm test', 'ls ~/.config/gh', 'grep -rn SHELL=/bin/bash .', 'echo FOO=git',
-    'GIT_PAGER=less git log', 'export PATH="$HOME/bin:$PATH"', "awk '{print $1}' x", 'sort --check x']) {
+    'GIT_PAGER=less git log', 'export PATH="$HOME/bin:$PATH"', "awk '{print $1}' x", 'sort --check x',
+    // a double-quoted substitution is checked as a command of its own, and an assignment keeps only its output
+    'branch="$(git branch --show-current)"', 'SHA=`git rev-parse HEAD`; echo $SHA', 'python3 -I x.py "${HOME}"']) {
     assert.equal(d(cmd), 'pass', cmd);
   }
 });

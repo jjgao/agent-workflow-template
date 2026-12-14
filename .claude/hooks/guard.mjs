@@ -90,13 +90,15 @@ export function splitCommands(cmd) {
       let j = i + 1;
       for (; j < src.length && src[j] !== '"'; j++) {
         if (src[j] === '\\' && j + 1 < src.length) { word += src[++j]; continue; }
+        // A NUL (which no real argument holds) marks a substitution checked here, so runnerBehind can tell an
+        // assignment of its output (X="$(git log)") from a quoted string a program may run later (X='$(git push)').
         if (src[j] === '$' && src[j + 1] === '(') {
           const close = src.indexOf(')', j);
-          if (close !== -1) segments.push(...splitCommands(src.slice(j + 2, close)));
+          if (close !== -1) { segments.push(...splitCommands(src.slice(j + 2, close))); word += '\0'; }
         }
         if (src[j] === '`') {
           const close = src.indexOf('`', j + 1);
-          if (close !== -1) { segments.push(...splitCommands(src.slice(j + 1, close))); }
+          if (close !== -1) { segments.push(...splitCommands(src.slice(j + 1, close))); word += '\0'; }
         }
         word += src[j];
       }
@@ -517,8 +519,11 @@ const MODELLED = new Set([...SHELLS, 'eval', 'git', 'gh', 'curl', 'wget', 'http'
 // Splits an argument the way a program that runs a string might (ssh host "cd x && git push"), after dropping
 // quotes and backslashes, which a shell removes from a word (gi''t, g\it).
 const tokens = (a) => a.replace(/['"\\]/g, '').split(/[\s;&|()<>`={}$]+/).filter(Boolean);
-// A substitution inside a string builds a word the guard can't read (gi$(:)t).
-const SUBSTITUTION = /\$\(|\$\{|`/;
+// A substitution inside a string builds a word the guard can't read (gi$(:)t). A variable (${X}) can too, but
+// commands named through variables are a known gap.
+const SUBSTITUTION = /\$\(|`/;
+// A substitution splitCommands has already checked (marked with a NUL): in an assignment only its output is kept.
+const CHECKED_SUBSTITUTION = /\0(\$\([^)]*\)|`[^`]*`)/g;
 // The first runner word behind a program the guard doesn't model, or null. Takes commandWords' output and the
 // VAR=value assignments before the command, whose values a program may run (PAGER, LESSOPEN, GIT_PAGER); for a
 // command in MODELLED only those are scanned. Case is ignored, as on
@@ -526,7 +531,8 @@ const SUBSTITUTION = /\$\(|\$\{|`/;
 export function runnerBehind(w, env = []) {
   const argsInert = !w.length || MODELLED.has(w[0])
     || (NON_RUNNERS.has(w[0]) && !w.slice(1).some((a) => RUNS_PROGRAM[w[0]]?.test(a)));
-  for (const a of [...env.map((v) => v.slice(v.indexOf('=') + 1)), ...(argsInert ? [] : w.slice(1))]) {
+  const values = env.map((v) => v.slice(v.indexOf('=') + 1).replace(CHECKED_SUBSTITUTION, ''));
+  for (const a of [...values, ...(argsInert ? [] : w.slice(1))]) {
     for (const t of tokens(a)) {
       const base = t.split('/').pop().toLowerCase().replace(/\.exe$/, '');
       if (RUNNERS.has(base)) return base;
