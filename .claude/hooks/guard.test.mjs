@@ -449,6 +449,8 @@ test('a shell, git or gh behind a program the guard does not model asks (#15)', 
     'ssh host "cd repo && git push origin main"', 'xargs -I{} sh -c "echo {}"', 'docker exec c bash -l',
     'timeout 5 flock x bash -c y', 'flock /tmp/l /usr/bin/env bash -c x', 'flock /tmp/l bash.exe -c x',
     "node x.mjs 'mkdir -p ~/.config/gh' 'gh pr merge 1'", // a string with a space isn't followed as a command name
+    'flock /tmp/l source x.sh', 'flock /tmp/l wget -qO- x', 'xargs -n1 sh -c x', 'flock /tmp/l mksh -c x',
+    "fish -c 'flock x bash' -C 'echo hi'",
   ]) {
     assert.equal(d(cmd), 'ask', cmd);
   }
@@ -460,6 +462,8 @@ test('a shell, git or gh behind a program the guard does not model asks (#15)', 
     // other shells, case-insensitive command names, and a shell named by path or in capitals before a heredoc
     "echo 'git push origin main' | ksh", 'tcsh -c "git push origin main"', "fish --command 'git push origin main'",
     "fish -C 'git push origin main'", "fish --init-command='git push origin main' x", "bash -Ec 'git push origin main'",
+    'csh -c "git push origin main"', "mksh <<'EOF'\ngit push origin main\nEOF",
+    "fish -c 'flock x bash' -C 'git push origin main'", // a later script that denies wins over an earlier ask
     'GIT push origin main', "BASH x.sh <<EOF\ngit push origin main\nEOF", "/bin/bash x.sh <<EOF\ngit push origin main\nEOF"]) {
     assert.equal(d(cmd), 'deny', cmd);
   }
@@ -469,7 +473,10 @@ test('a shell, git or gh behind a program the guard does not model asks (#15)', 
     'sort -u gh.txt', 'tail -f log | grep git', 'make test', 'python3 -I tool.py', 'nohup git push origin claude/x',
     'timeout 5 git status', 'sudo apt-get update', 'command -v git', 'rg "git push" docs/', 'man git', 'less README.md',
     'FOO=bar npm test', 'branch="$(git branch --show-current)"', 'eval "$(ssh-agent -s)"', 'tar czf x.tgz dist/*',
-    'node --test "test/**/*.mjs"', 'fish x.fish', 'export SHA="$(git rev-parse HEAD)"']) {
+    'node --test "test/**/*.mjs"', 'fish x.fish', 'export SHA="$(git rev-parse HEAD)"',
+    // sed scripts and xargs running a non-runner name git and gh often; loop values are text
+    "sed -n '/git push/p' docs/process.md", "sed -i 's/gh pr/gh api/' f", "git ls-files | xargs grep -n 'gh api'",
+    'for s in bash zsh; do echo $s; done']) {
     assert.equal(d(cmd), 'pass', cmd);
   }
   // a prompt quoting the command name stays short and free of control characters

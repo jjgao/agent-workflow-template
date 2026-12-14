@@ -11,9 +11,9 @@
 // hook doesn't see),
 // and shell syntax this tokenizer doesn't model. The ruleset on main is the real backstop for pushes. Add a
 // regression test for each bypass found in practice.
-// A program the hook doesn't model that names a shell, eval, git, gh, a package manager or curl as an argument
-// (flock /tmp/l bash -c …, npx bash, script -qc "git push …", ssh host git push) asks rather than passes; git or gh
-// named as a word of its own behind it still gets their checks and denies where they deny
+// A program the hook doesn't model that names a shell, eval, source, git, gh, a package manager, curl, wget or
+// xargs as an argument (flock /tmp/l bash -c …, npx bash, script -qc "git push …", ssh host git push) asks rather
+// than passes; git or gh named as a word of its own behind it still gets their checks and denies where they deny
 // (https://github.com/jjgao/agent-workflow-template/issues/15).
 // Out of scope: forms built to slip past pattern matching (escapes, globs, quoting tricks, abbreviated options,
 // variables). The guard catches commands an agent might write by mistake or be told to run plainly; it isn't
@@ -504,10 +504,11 @@ function checkSegment(words, ctx, depth) {
 // instead of passing (https://github.com/jjgao/agent-workflow-template/issues/15).
 const PACKAGE_MANAGERS = new Set(['npm', 'pnpm', 'yarn', 'bun', 'npx', 'bunx']);
 const RUNNERS = new Set([...SHELLS, 'eval', 'source', 'git', 'gh', ...PACKAGE_MANAGERS, 'curl', 'wget', 'xargs']);
-// Commands that don't run an argument as a command, so a runner word after them is only text.
+// Commands that don't run an argument as a command, so a runner word after them is only text. sed is here
+// because its scripts name git and gh often (sed -n '/git push/p'), and for because its words are loop values.
 const NON_RUNNERS = new Set([...PRINTERS, 'cd', 'pushd', 'popd', 'ls', 'mkdir', 'rmdir', 'rm', 'cp', 'mv', 'touch',
   'chmod', 'ln', 'stat', 'file', 'du', 'wc', 'head', 'tail', 'sort', 'uniq', 'cut', 'tr', 'diff',
-  'jq', 'basename', 'dirname', 'realpath', 'readlink']);
+  'jq', 'basename', 'dirname', 'realpath', 'readlink', 'sed', 'for']);
 // Commands with their own checks above; a package manager and xargs also run what follows, so they are scanned too.
 const MODELLED = new Set([...SHELLS, 'eval', 'git', 'gh', 'curl', 'wget', 'http', 'https', 'export']);
 // Splits an argument the way a program that runs a string might (ssh host "cd x && git push").
@@ -517,6 +518,11 @@ const clip = (t) => { const c = t.replace(/[\x00-\x1f\x7f]/g, ''); return c.leng
 // The first runner word behind a program the guard doesn't model, or null. Takes commandWords' output.
 export function runnerBehind(w) {
   if (!w.length || MODELLED.has(w[0]) || NON_RUNNERS.has(w[0])) return null;
+  // xargs runs the command after its options; one that never runs an argument (xargs grep 'gh api') is only text.
+  if (w[0] === 'xargs') {
+    const c = w.slice(1).find((a) => !a.startsWith('-'));
+    if (c && NON_RUNNERS.has(c.split('/').pop())) return null;
+  }
   for (const a of w.slice(1)) {
     for (const t of tokens(a)) {
       const base = t.split('/').pop().toLowerCase().replace(/\.exe$/, '');
