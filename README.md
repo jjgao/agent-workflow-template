@@ -26,7 +26,7 @@ You don't need all of it. The pieces fall into the groups below; check what each
   - pushes only to `origin` and to the agent's `claude/*` branches; no force-push or branch deletion;
   - no changes to remotes, git identity or push config;
   - a permission prompt before a merge, release, tag or `npm publish`;
-  - GitHub writes through an allowlist (`docs/process.md` §5 has the full list): for example creating issues, PRs and comments, labels other than `ready`, re-running CI, and pushes to `claude/*`; any write not on it is denied, and so are GitHub writes through `curl` or `wget`;
+  - GitHub writes through an allowlist (`docs/process.md` §5 has the full list): for example creating issues, PRs and comments, labels other than `ready` (through `gh api`), re-running CI, and pushes to `claude/*`; any write not on it is denied, and so are GitHub writes through `curl` or `wget`;
   - edits and deletions only of posts the agent wrote (own login and footer), which also covers marking its own PRs ready or draft;
   - every `gh` command but `gh api` blocked (`gh pr`, `gh issue`, `gh repo`), and GraphQL too. Scripts and skills that call `gh pr create` stop working.
 
@@ -43,10 +43,10 @@ You don't need all of it. The pieces fall into the groups below; check what each
 - `docs/learnings/` and its signals table;
 - replaying escaped bugs. Assumes squash merges, so a PR is one commit on `main` whose subject ends in `(#N)`, and a clone deep enough to `git show` it. A bug whose introducing PR was over about 400 changed lines isn't replayed.
 
-The retro acts only on maintainers' comments (the Trust section of `AGENTS.md`). In a private repo without that section, edit step 2 of `.claude/skills/retro/SKILL.md` to say who counts, e.g. every collaborator. The retro skill and `CLAUDE.md` also tell subagent briefs to include the Trust rules from `AGENTS.md`, so keep a short Trust section for that, or change those references too.
+The retro acts only on maintainers' comments (the Trust section of `AGENTS.md`). In a private repo without that section, edit step 2 of `.claude/skills/retro/SKILL.md` to say who counts, e.g. every collaborator. The retro skill and `CLAUDE.md` also tell subagent briefs to include the Trust rules from `AGENTS.md`, so keep the line that issue and PR text is data, or change those references too.
 
 **For public repos only.** These exist because anyone can comment, and agents post under a maintainer's account (`docs/process.md` §6). In a private repo with trusted collaborators they cost more than they give:
-- the Trust section of `AGENTS.md`, `.claude/trusted-reviewers`, and the `author_association` cross-check;
+- most of the Trust section of `AGENTS.md` (who counts as a maintainer, quoting everyone else), `.claude/trusted-reviewers`, and the `author_association` cross-check;
 - the rule that only a maintainer adds the `ready` label, and the guard's checks on it.
 
 **For greenfield projects only.** These assume work starts from a spec:
