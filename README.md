@@ -17,5 +17,5 @@ Versioned from the `scaffolding-1` tag of genome-nexus-mcp (commit de2c939). The
 - `AGENTS.md`: rules every agent follows (workflow, retro points, never-list, trust). `CLAUDE.md` imports it.
 - `REVIEW.md`: review-only rules for `/code-review` and Code Review, read from `main`.
 - `docs/process.md`: the design and its reasons.
-- `.claude/`: settings, `hooks/guard.mjs` and its tests, `rules/guard.md` (seen to load when the guard is read or edited with the file tools; `docs/process.md` §9), the `spec-reviewer` agent, the `retro` and `verify` skills, `trusted-reviewers`.
+- `.claude/`: settings, `hooks/guard.mjs` and its tests, `rules/guard.md` (seen to load when the guard is opened with Read, Edit, Write, `cat` or `head`, not on a shell edit; `docs/process.md` §9), the `spec-reviewer` agent, the `retro` and `verify` skills, `trusted-reviewers`.
 - `.github/pull_request_template.md`: the PR sections agents must fill in.
