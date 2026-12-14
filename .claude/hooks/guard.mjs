@@ -3,10 +3,11 @@
 // It matches command patterns, so it is a speed bump against mistakes and injection, not a security boundary.
 // Known gaps, inherent to pattern matching: commands run by other interpreters (python -c, node -e),
 // commands named through variables ($GH), find -exec, process substitution, git aliases already in config,
-// a command passed as one string to a program other than a shell (script -c, watch, su -c, ssh), a shell or eval
-// run by an unknown wrapper (flock /tmp/l bash -c …), anything run by a package manager (npx bash -c …, npm exec --
-// git push …), a branch or upstream change made through either, or by a program run directly (./switch.sh, make)
-// (https://github.com/jjgao/agent-workflow-template/issues/15),
+// a program run directly (./switch.sh, make) or a wrapper named through a variable, either of which may run git,
+// a shell or anything else unseen, and a program in NON_RUNNERS given an option this hook doesn't know runs another
+// (https://github.com/jjgao/agent-workflow-template/issues/15). A program the hook doesn't model, given a shell,
+// git, gh, eval, a package manager or curl as an argument (flock /tmp/l bash -c …, npx bash, ssh host git push),
+// asks rather than passes; git or gh named as a word of its own behind it still gets their checks, and denies;
 // pushes run in another repository (git -C, --git-dir, GIT_DIR, a fresh clone) whose origin is elsewhere,
 // config keys that run a command other than those in PROTECTED_CONFIG (core.pager, credential.helper, ...),
 // edits to .git/config made without git config (shell redirection, or the Write and Edit tools, which this
@@ -456,12 +457,53 @@ function checkSegment(words, ctx, depth) {
   }
   if (cmd === 'git') return checkGit(args, ctx, env);
   if (cmd === 'gh') return checkGh(args, ctx);
-  if (['npm', 'pnpm', 'yarn', 'bun', 'npx'].includes(cmd)) return checkPackageManager(args);
+  if (PACKAGE_MANAGERS.has(cmd)) {
+    const r = checkPackageManager(args);
+    if (r) return r;
+  }
   if (['curl', 'wget', 'http', 'https'].includes(cmd)) return checkHttp(args, cmd);
-  // An unknown wrapper (setsid, flock, …) may run git or gh: check from there too.
-  if (!PRINTERS.has(cmd)) {
-    const k = args.findIndex((a) => ['git', 'gh'].includes(a.split('/').pop()));
-    if (k !== -1) return checkSegment([...env, ...args.slice(k)], ctx, depth);
+  // An unknown wrapper (setsid, flock, …) may run git or gh: check from there too, and deny what that denies.
+  if (!NON_RUNNERS.has(cmd)) {
+    // A word with a space in it is a string, not a program's name (runnerBehind below asks about those).
+    const k = args.findIndex((a) => !/\s/.test(a) && ['git', 'gh'].includes(a.split('/').pop()));
+    if (k !== -1) {
+      const r = checkSegment([...env, ...args.slice(k)], ctx, depth);
+      if (r?.decision === 'deny') return r;
+    }
+  }
+  // Otherwise ask rather than guess whether it runs what follows (#15).
+  const runner = runnerBehind(w, env);
+  return runner ? ask(`can't tell whether ${cmd} runs ${runner}; run ${runner} directly so the guard can check it (https://github.com/jjgao/agent-workflow-template/issues/15)`) : null;
+}
+
+// Words that start a command the guard checks, or one that runs other commands. A program the guard doesn't model
+// (flock, script, ssh, watch, su, docker, a package manager's exec) may run them, and the guard can't tell how it
+// reads its options or whether it treats a string as a command, so a segment with one behind such a program asks
+// instead of passing (https://github.com/jjgao/agent-workflow-template/issues/15).
+const PACKAGE_MANAGERS = new Set(['npm', 'pnpm', 'yarn', 'bun', 'npx', 'bunx']);
+const RUNNERS = new Set([...SHELLS, 'ksh', 'fish', 'eval', 'source', 'git', 'gh', ...PACKAGE_MANAGERS,
+  'curl', 'wget', 'xargs']);
+// Commands that don't run an argument as a command, so a runner word after them is only text, unless one of
+// RUNS_PROGRAM's options names a program for them to run.
+const NON_RUNNERS = new Set([...PRINTERS, 'cd', 'pushd', 'popd', 'ls', 'mkdir', 'rmdir', 'rm', 'cp', 'mv', 'touch',
+  'chmod', 'ln', 'stat', 'file', 'du', 'wc', 'head', 'tail', 'sort', 'uniq', 'cut', 'tr', 'diff',
+  'jq', 'basename', 'dirname', 'realpath', 'readlink']);
+const RUNS_PROGRAM = { rg: /^--pre/, man: /^(-[a-zA-Z]*[PH]|--pager|--html)/, sort: /^--compress/ };
+// Commands with their own checks above; a package manager and xargs also run what follows, so they are scanned too.
+const MODELLED = new Set([...SHELLS, 'eval', 'git', 'gh', 'curl', 'wget', 'http', 'https', 'export']);
+// Splits an argument the way a program that runs a string might (ssh host "cd x && git push").
+const tokens = (a) => a.split(/[\s;&|()<>`'"={}$]+/).filter(Boolean);
+// The first runner word behind a program the guard doesn't model, or null. Takes commandWords' output and the
+// segment's VAR=value assignments, whose values such a program may run (PAGER, LESSOPEN). Case is ignored, as on
+// macOS, and so is a trailing .exe.
+export function runnerBehind(w, env = []) {
+  if (!w.length || MODELLED.has(w[0])) return null;
+  const exempt = NON_RUNNERS.has(w[0]) && !w.slice(1).some((a) => RUNS_PROGRAM[w[0]]?.test(a));
+  for (const a of [...env.map((v) => v.slice(v.indexOf('=') + 1)), ...(exempt ? [] : w.slice(1))]) {
+    for (const t of tokens(a)) {
+      const base = t.split('/').pop().toLowerCase().replace(/\.exe$/, '');
+      if (RUNNERS.has(base)) return base;
+    }
   }
   return null;
 }
@@ -501,7 +543,10 @@ export function decide(command, ctx, depth = 0) {
     const r = checkSegment(words, local, depth);
     if (take(r)) return r;
     const w = commandWords(dropRedirects(words));
-    if (w.length && (BRANCH_CHANGERS(w) || SHELLS.has(w[0]) || ['eval', 'source', '.'].includes(w[0]))) local = { ...local, branchMayChange: true };
+    // A program the guard doesn't model may run git or a shell too (#15).
+    if (w.length && (BRANCH_CHANGERS(w) || SHELLS.has(w[0]) || ['eval', 'source', '.'].includes(w[0]) || runnerBehind(w, words.filter((a) => /^[A-Za-z_][A-Za-z0-9_]*=/.test(a))))) {
+      local = { ...local, branchMayChange: true };
+    }
   }
   return result;
 }

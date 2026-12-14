@@ -435,7 +435,46 @@ test('setting an upstream earlier in the command denies a later bare push', () =
   // other stash subcommands don't switch branch; "branch" as a pathspec isn't the subcommand
   for (const cmd of ['git stash && git push', 'git stash pop; git push', 'git stash push -- branch; git push']) assert.equal(d(cmd), 'pass', cmd);
   assert.equal(d('bash -c "npm test" && git push origin claude/x'), 'pass'); // explicit refspec after a nested shell
-  for (const cmd of ['ls -l /bin/sh', 'apt-get install -y bash', 'file /bin/sh /bin/bash', 'ls git']) assert.equal(d(cmd), 'pass', cmd);
+  for (const cmd of ['ls -l /bin/sh', 'file /bin/sh /bin/bash', 'ls git']) assert.equal(d(cmd), 'pass', cmd);
+  // An installer is a program the guard doesn't model, so a shell's name after it asks (#15).
+  assert.equal(d('apt-get install -y bash'), 'ask');
+});
+
+test('a shell, git or gh behind a program the guard does not model asks (#15)', () => {
+  for (const cmd of [
+    'flock /tmp/l bash -c "git push origin main"', 'echo "git push origin main" | flock /tmp/l bash',
+    "flock /tmp/l bash <<'EOF'\ngit push origin main\nEOF", 'flock /tmp/eval bash -c x',
+    'npx bash -c "git push origin main"', 'npm exec -- sh -c "git push origin main"', 'pnpm dlx sh -c x', 'bunx sh -c x',
+    'yarn dlx sh -c x', 'script -qc "git push origin main" /dev/null', 'watch "git status"', 'su -c "git push origin main"',
+    'ssh host "cd repo && git push origin main"', 'ssh host "$(git push)"', 'xargs -I{} sh -c "echo {}"',
+    'awk "BEGIN{system(\\"git push\\")}"', 'flock /tmp/l git push origin claude/x', 'docker exec c bash -l',
+    'flock /tmp/l git status; git push origin claude/x',
+    // options that make an otherwise inert command run a program, and assignments such a program reads
+    'sort --compress-program=bash big.txt', 'rg --pre bash foo', 'man -P "sh -c x" ls', 'PAGER="sh -c x" man ls',
+    'LESSOPEN="|git push origin main %s" less x',
+    // case (macOS), .exe, paths, quoting and interpreters
+    'flock /tmp/l BASH -c x', 'flock /tmp/l bash.exe -c x', 'flock /tmp/l /usr/bin/env bash -c x', 'flock /tmp/l "ba"sh -c x',
+    'flock /tmp/l python3 -c "import os; os.system(\'git push origin main\')"', 'npx -c "git push origin main"',
+    'bun x sh -c x', 'corepack pnpm dlx sh -c x', 'timeout 5 flock x bash -c y',
+    // a string with a space is not followed as a command name, but still asks
+    "node x.mjs 'mkdir -p ~/.config/gh' 'gh pr merge 1'",
+  ]) {
+    assert.equal(d(cmd), 'ask', cmd);
+  }
+  // what the followed git or gh command denies is still denied, and a bare push after such a program is denied
+  for (const cmd of ['flock /tmp/l git push origin main', 'flock /tmp/l eval git push origin main',
+    'flock /tmp/l git fetch --set-upstream https://x/y.git x; git push', 'flock /tmp/l git status; git push',
+    'npx bash -c x && git push']) {
+    assert.equal(d(cmd), 'deny', cmd);
+  }
+  // programs that never run an argument as a command, and package-manager commands with no runner word
+  for (const cmd of ['npm test', 'npm install', 'npm run build', 'npx tsc --noEmit', 'npm i git-url-parse',
+    'cd git && ls', 'mkdir -p ~/.config/gh', 'jq ".[] | select(.name==\\"git\\")" x.json', 'wc -l .git/config',
+    'sort -u gh.txt', 'tail -f log | grep git', 'make test', 'python3 -I tool.py', 'nohup git push origin claude/x',
+    'timeout 5 git status', 'sudo apt-get update', 'command -v git', 'rg "git push" docs/', 'man git', 'less README.md',
+    'make CC=gcc', 'FOO=bar npm test', 'ls ~/.config/gh']) {
+    assert.equal(d(cmd), 'pass', cmd);
+  }
 });
 
 test('the hook timeout in settings.json outlasts the lookup budget', () => {

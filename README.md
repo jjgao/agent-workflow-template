@@ -25,7 +25,7 @@ You don't need all of it. The pieces fall into the groups below; check what each
 - The guard, minus the parts listed under public repos below:
   - pushes only to `origin` and to the agent's `claude/*` branches; no force-push or branch deletion;
   - no changes to remotes, git identity or push config;
-  - a permission prompt before a merge, release, tag or `npm publish`;
+  - a permission prompt before a merge, release, tag or `npm publish`, and before a command it doesn't model that names a shell, `git` or `gh` (`flock … bash`, `npx …`, `ssh host git …`, even `apt-get install bash`);
   - GitHub writes through an allowlist (`docs/process.md` §5 has the full list): for example creating issues, PRs and comments, labels other than `ready` (on an existing issue, only through `gh api`), re-running CI, and pushes to `claude/*`; any write not on it is denied, and so are GitHub writes through `curl` or `wget`;
   - edits and deletions only of posts the agent wrote (own login and footer), which also covers marking its own PRs ready or draft;
   - every `gh` command but `gh api` blocked (`gh pr`, `gh issue`, `gh repo`), and GraphQL too. Scripts and skills that call `gh pr create` stop working.
