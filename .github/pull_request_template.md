@@ -35,7 +35,8 @@ Closes #  <!-- or "Part of #N" -->
 
 ## Reviewer findings
 
-<!-- spec-reviewer output, and what was done about each finding. -->
+<!-- /code-review and spec-reviewer output, the commit each one reviewed, and what was done about each finding.
+     Re-run them if commits landed after that commit. -->
 
 ## Assumptions
 
