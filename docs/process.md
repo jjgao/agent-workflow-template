@@ -122,12 +122,12 @@ This section covers the development workflow. How the product itself handles unt
 **`eval-run`** — runs the eval comparison and writes the report for the PR (§8).
 
 **`retro`** — the "compound" step, run at the retro points in `AGENTS.md`. Retros at each merge and each session end catch feedback while it is fresh, including in-session corrections GitHub never sees; the earned-rules bar keeps them from bloating the instructions. The full retro's checklist:
-1. **Collect:** the milestone PRs' Lessons sections and retro comments, maintainers' comments, CI failures.
-2. **Classify each:** one-off; automate it (test, lint rule, hook — preferred); or instruction (path-scoped rule first, then `AGENTS.md`, or `CLAUDE.md` if Claude-specific).
+1. **Collect:** the milestone PRs' Lessons sections and retro comments, maintainers' comments, CI failures, and outcomes: reverts, fix-forwards, PRs closed without merging.
+2. **Classify each:** one-off; automate it (test, lint rule, hook — preferred); a diff-triggered check in `REVIEW.md`; or instruction (path-scoped rule first, then `AGENTS.md`, or `CLAUDE.md` if Claude-specific).
 3. **Write it up:** a PR with the `docs/learnings/` entry, plus small, itemized instruction edits with provenance links for earned rules only. Never rewrite a whole file.
-4. **Prune:** keep `AGENTS.md` and `CLAUDE.md` under 200 lines together; remove duplicates, contradictions and stale rules in them, the rules and the skills. Accretion in the product's own prompts (adapt) is proposed as an implementation PR (§4).
+4. **Prune:** keep `AGENTS.md` and `CLAUDE.md` under 200 lines together; remove duplicates, contradictions and stale rules in them, the rules, the skills and `REVIEW.md`'s diff-triggered checks. Accretion in the product's own prompts (adapt) is proposed as an implementation PR (§4).
 5. **Spec drift:** compare the implementation with the acceptance criteria; propose spec amendments as a PR, never silently.
-6. **Replay escaped bugs:** for each bug that reached `main`, check whether review flagged it on the PR that introduced it; if not and that diff was small, re-run `/code-review` on it, and if it still misses, propose a diff-triggered check in `REVIEW.md`.
+6. **Replay escaped bugs:** for each bug that reached `main`, check whether review flagged it on the PR that introduced it; if not and that diff was within the small-PR limit, re-run `/code-review` on it blind (reading the diff only), and if it still misses, propose a diff-triggered check in `REVIEW.md`.
 7. **Record the signals** (§9).
 
 **`spec-reviewer` subagent** — read-only by instruction: its tools are Read, Grep, Glob and Bash, and Bash is meant only for `git diff`, `log` and `show`. It sees the diff and the base ref's `docs/spec.md`, `AGENTS.md` and `REVIEW.md` but not how the code was written, and reports correctness against the spec, any unlisted change to a check or an expected eval answer, and the commit it reviewed. It is told to skip style.
@@ -149,7 +149,7 @@ Evals for `retro` itself are deferred.
 
 ## 9. Learning loop
 
-- **Earned rules only:** a rule is added when a mistake repeats, a review catches something the agent should have known, a maintainer repeats a correction, or a bug reaches `main` and a re-run review still misses it.
+- **Earned rules only:** a rule is added when a mistake repeats, a review catches something the agent should have known, a maintainer repeats a correction, or a bug reaches `main` and a blind re-run review still misses it on a small diff.
 - **Order of preference:** automation (test, lint, hook), then a diff-triggered check in `REVIEW.md` for anything a reviewer can see in a diff, then a path-scoped rule, then `AGENTS.md` (or `CLAUDE.md` if Claude-specific). A review check is tried against merged PRs by subagents told to disprove it before it is proposed. *[from the verification post]* Diff-triggered checks keep the instructions short: the reviewer applies the few whose trigger matches instead of everyone memorizing past incidents.
 - **Provenance:** every rule links to the PR or comment it came from, so it can be audited and pruned.
 - **Signals**, recorded as a table in each milestone retro's learnings entry:

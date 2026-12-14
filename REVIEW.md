@@ -35,7 +35,7 @@ A bug the change neither introduced nor made worse is Pre-existing, whatever its
 
 ## Diff-triggered checks
 
-<!-- Earned review rules. Each item: the trigger, readable from the diff; the check;
+<!-- Earned review rules, added by the retro skill (step 3). Each item: the trigger, readable from the diff; the check;
      the PR, comment or incident it came from. Apply only the items whose trigger matches the diff. -->
 
 None yet.
