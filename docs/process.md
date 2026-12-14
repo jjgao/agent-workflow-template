@@ -115,8 +115,8 @@ This section covers the development workflow. How the product itself handles unt
 1. Confirm the task came from the session or from a `ready` issue (`AGENTS.md`); plan tasks from criterion IDs.
 2. Write tests and evals first.
 3. Implement.
-4. Run `npm run check`.
-5. Run `verify`, then `eval-run`.
+4. Run `npm run check`, then `verify`.
+5. Run `eval-run`.
 6. Run `spec-reviewer`.
 7. Open a draft PR with the template's evidence.
 8. Subscribe to PR activity; fix CI failures and act on maintainers' comments (§6).
