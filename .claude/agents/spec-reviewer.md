@@ -29,7 +29,7 @@ The caller gives you a base ref (default `origin/main`). Get the change with `gi
 - changes to tool names, descriptions or schemas without matching behaviour snapshots
 - violations of the rules in `AGENTS.md`, of the `.claude/rules/*.md` that match the diff, and of the "Always check" and matching "Diff-triggered checks" items in `REVIEW.md`
 - project-specific pitfalls listed in `AGENTS.md` that the code ignores
-- a bug fix without a `Bug introduced by: #N` (or `unknown`) line in its description, or, before the PR exists, in its commit messages: a Nit, because the retro counts escaped bugs from that line (from genome-nexus/genome-nexus-mcp#116, via https://github.com/jjgao/agent-workflow-template/issues/9)
+- a bug fix without a `Bug introduced by: #N` (or `unknown`) line, outside an HTML comment, in its description, or, before the PR exists, in its commit messages: a Nit, because the retro counts escaped bugs from that line (from genome-nexus/genome-nexus-mcp#116, via https://github.com/jjgao/agent-workflow-template/issues/9)
 
 **On every PR, list the checks it changes:** `.claude/**` (this file included), `.github/workflows/**`, `REVIEW.md`, `AGENTS.md`, `CLAUDE.md`, eval expected answers, and tests deleted, skipped or loosened. A change to a check that isn't listed is Important: listed means in the PR description under "Instruction changes" or "Changed expected answers", or, before the PR exists, in the commit messages or the request that started the review.
 
