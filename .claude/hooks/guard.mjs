@@ -467,7 +467,7 @@ function checkSegment(words, ctx, depth) {
 const setsUpstream = (a, opt) => a.length >= 5 && opt.startsWith(a.split('=')[0]);
 const BRANCH_CHANGERS = (w) => ['cd', 'pushd', 'popd'].includes(w[0])
   || (w[0] === 'git' && w.some((a) => ['switch', 'worktree', 'symbolic-ref'].includes(a)))
-  || (w[0] === 'git' && w.includes('fetch') && w.some((a) => setsUpstream(a, '--set-upstream')))
+  || (w[0] === 'git' && (w.includes('fetch') || w.includes('pull')) && w.some((a) => setsUpstream(a, '--set-upstream')))
   || (w[0] === 'git' && w.includes('branch') && w.some((a) => /^-[a-zA-Z]*u/.test(a) || setsUpstream(a, '--set-upstream-to')))
   || (w[0] === 'git' && w.includes('branch') && w.some((a) => /^(-m|-M|--move|-c|-C|--copy)$/.test(a)))
   || (w[0] === 'git' && w.includes('checkout') && (!w.includes('--') || w.some((a) => /^(-b|-B|--orphan|--detach)$/.test(a))));
@@ -480,19 +480,22 @@ export function decide(command, ctx, depth = 0) {
     if (r?.decision === 'ask' && !result) result = r;
     return false;
   };
-  // Heredoc bodies fed to a shell are commands too.
+  // Heredoc bodies fed to a shell are commands too. A nested shell (here, `bash -c`, `eval` or a script) may change
+  // the branch or upstream for the commands after it, and its checks don't reach them, so count it as a change.
+  let nested = false;
   for (const { opener, body } of stripHeredocs(command).bodies) {
     if (/(^|[|;&(]\s*)(sudo\s+)?(ba|z|da)?sh\b/.test(opener)) {
+      nested = true;
       const r = depth < 4 ? decide(body, ctx, depth + 1) : deny('nesting too deep');
       if (take(r)) return r;
     }
   }
-  let local = { ...ctx, branchMayChange: ctx.branchMayChange || false };
+  let local = { ...ctx, branchMayChange: ctx.branchMayChange || nested };
   for (const words of splitCommands(command)) {
     const r = checkSegment(words, local, depth);
     if (take(r)) return r;
     const w = commandWords(dropRedirects(words));
-    if (w.length && BRANCH_CHANGERS(w)) local = { ...local, branchMayChange: true };
+    if (w.length && (BRANCH_CHANGERS(w) || SHELLS.has(w[0]) || w[0] === 'eval')) local = { ...local, branchMayChange: true };
   }
   return result;
 }

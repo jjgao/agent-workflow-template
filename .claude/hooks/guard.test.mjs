@@ -421,12 +421,17 @@ test('setting an upstream earlier in the command denies a later bare push', () =
   // The hook reads config before the command runs, so it can't see an upstream the command sets first.
   for (const cmd of ['git fetch --set-upstream https://example.com/x.git claude/x && git push',
     'git fetch --set-up https://example.com/x.git claude/x; git push origin', 'git branch -u https://example.com/x.git && git push',
-    'git branch --set-upstream-to=evil/main && git push', 'git branch -vu evil/main; git push origin HEAD']) {
+    'git branch --set-upstream-to=evil/main && git push', 'git branch -vu evil/main; git push origin HEAD',
+    'git pull --set-upstream https://example.com/x.git claude/x && git push',
+    // a nested shell's branch or upstream change isn't visible to the segments after it
+    'bash -c "git fetch --set-upstream https://example.com/x.git claude/x"; git push', 'bash -c "git checkout main"; git push',
+    'eval git checkout main; git push', 'sh ./switch.sh && git push', "bash <<'EOF'\ngit checkout main\nEOF\ngit push"]) {
     assert.equal(d(cmd), 'deny', cmd);
   }
   assert.equal(d('git fetch --set-upstream origin claude/x && git push origin claude/x'), 'pass'); // explicit refspec
   assert.equal(d('git fetch origin && git push'), 'pass');
   assert.equal(d('git branch -a && git push'), 'pass');
+  assert.equal(d('bash -c "npm test" && git push origin claude/x'), 'pass'); // explicit refspec after a nested shell
 });
 
 test('a lookup killed by a signal other than the timeout says so', () => {
