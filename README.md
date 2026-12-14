@@ -20,20 +20,22 @@ You don't need all of it. The pieces fall into the groups below. Take a group's 
 - `REVIEW.md`. Assumes local `/code-review` from Claude Code v2.1.333 or later, which reads it from the default branch. The Code Review service applies it in full only on a protected branch.
 - The three-fix-rounds rule ("How work flows" in `AGENTS.md`).
 - The flaky-test rule. Assumes CI fails on a skipped test (`docs/process.md` §5), which you add with your test runner.
-- Path-scoped rules (`.claude/rules/*.md` with `paths:` frontmatter), the cheapest way to shrink a large `CLAUDE.md`. `docs/process.md` §9 ranks them among the places a rule can go.
+- Path-scoped rules (`.claude/rules/*.md` with `paths:` frontmatter), the cheapest way to shrink a large `CLAUDE.md`. `docs/process.md` §9 ranks them among the places a rule can go. Assumes a rule loads once the session reads a matching file (observed, not documented), so it may not load before an edit made by shell; a rule without `paths:` loads in every session.
 - Footer markers on agent-written text. They cost one line, and the retro and the guard's own-text check both rely on them.
 - The guard, minus the parts listed under public repos below:
   - pushes only to `origin` and to the agent's `claude/*` branches; no force-push or branch deletion;
   - no changes to remotes, git identity or push config;
   - a permission prompt before a merge, release, tag or `npm publish`;
-  - every other `gh api` write and GitHub MCP write denied, and no GitHub writes through `curl` or `wget`.
+  - GitHub writes through an allowlist (`docs/process.md` §5): creating issues, PRs and comments, adding labels, and editing the agent's own posts pass; every other `gh api` or GitHub MCP write is denied, and so are GitHub writes through `curl` or `wget`;
+  - every `gh` command but `gh api` blocked (`gh pr`, `gh issue`, `gh repo`), and GraphQL too. Scripts and skills that call `gh pr create` stop working.
 
   It assumes:
   - agent branches are named `claude/*` and the push remote is `origin` (`OWN_BRANCH` and `PUSH_REMOTE` in `guard.mjs`);
   - Node 20 or later;
+  - the PreToolUse and SessionStart entries in `.claude/settings.json`, which run the guard and print the sentinel line `CLAUDE.md` tells agents to look for. Merge them into your own `settings.json`; copying `guard.mjs` alone turns nothing on;
   - repo hooks load. That means Claude Code run locally, or a cloud session with only this repo attached that is not a thread inside a Claude project (`docs/process.md` §5).
 
-  It is one file. To drop part of it, edit `.claude/hooks/guard.mjs` and its tests together.
+  Its checks are in one file. To drop part of it, edit `.claude/hooks/guard.mjs` and its tests together. A cloud session that already refuses `gh pr` and GraphQL repeats those checks, but only there; locally only the guard makes them.
 
 **Pay off only with the retro.** Each feeds the `retro` skill, so take them together or not at all:
 - the PR template's "Lessons" section and its `Bug introduced by: #N` line;
@@ -47,10 +49,8 @@ The retro acts only on maintainers' comments (the Trust section of `AGENTS.md`).
 - the rule that only a maintainer adds the `ready` label, and the guard's checks on it;
 - the guard's check that an agent edits or deletes only text it wrote (own login and footer).
 
-A cloud environment that already refuses `gh pr` and GraphQL repeats part of the guard there, but not locally.
-
 **For greenfield projects only.** These assume work starts from a spec:
-- gates G0–G2;
+- gates G1 and G2 (spec, then evals and plan; G0, approving your adapted `docs/process.md`, and G4, release, apply to any repo);
 - `docs/spec.md` with acceptance criteria in EARS form;
 - evals and behaviour snapshots (`docs/process.md` §5 and §8).
 
