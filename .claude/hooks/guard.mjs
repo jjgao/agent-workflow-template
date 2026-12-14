@@ -4,8 +4,8 @@
 // Known gaps, inherent to pattern matching: commands run by other interpreters (python -c, node -e),
 // commands named through variables ($GH), find -exec, process substitution, git aliases already in config,
 // a command passed as one string to a program other than a shell (script -c, watch, su -c, ssh), a shell or eval
-// run by an unknown wrapper or a package manager (flock /tmp/l bash -c …, npx bash -c …), a branch or upstream
-// change made through an unknown wrapper (flock /tmp/l git fetch --set-upstream <url>; git push),
+// run by an unknown wrapper (flock /tmp/l bash -c …), anything run by a package manager (npx bash -c …, npm exec --
+// git push …), a branch or upstream change made through either (https://github.com/jjgao/agent-workflow-template/issues/15),
 // pushes run in another repository (git -C, --git-dir, GIT_DIR, a fresh clone) whose origin is elsewhere,
 // config keys that run a command other than those in PROTECTED_CONFIG (core.pager, credential.helper, ...),
 // edits to .git/config made without git config (shell redirection, or the Write and Edit tools, which this
