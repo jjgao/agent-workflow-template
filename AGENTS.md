@@ -31,11 +31,11 @@ None yet. The PR that adds or changes the check command (`<CHECK COMMAND>`) upda
 
 At each of these points, look back and classify what you find (the `retro` skill has the steps):
 
-- **After a PR merges** (one you merged on request, or one you find merged at the start of a session): read its maintainer comments, CI fix rounds and Lessons section. Post a short retro comment on the PR: what you learned, how you classified each item, or "nothing to change".
+- **After a PR merges** (one you merged on request, or one you find merged at the start of a session): read its maintainer comments, CI fix rounds and Lessons section. For a bug fix, also replay the bug against the PR that introduced it. Post a short retro comment on the PR: what you learned, how you classified each item, or "nothing to change".
 - **Before you end a session or hand back a finished task:** list the corrections a maintainer made in the session itself, since GitHub never sees them. Add them to the open PR's Lessons section, or to a comment on the task's issue. Leave out security weaknesses and anything said in confidence; tell the maintainer in the session instead, since the repo is public.
 - **After each milestone:** the full retro over its PRs and retro comments, with pruning, and a PR adding its `docs/learnings/` entry and signals table (always opened, even if no rule changes).
 
-Classify each item as a one-off, something to automate (a lint rule or hook; preferred over a written rule), or a rule. A new test is always welcome. A new hook, lint rule or written rule needs the earned-rules bar (a repeated mistake, something a review caught that you should have known, or a correction a maintainer gave twice), and comes as a small instruction PR with its provenance. Anything below the bar is a one-off: record it, change nothing.
+Classify each item as a one-off, something to automate (a lint rule or hook; preferred over a written rule), a review check (`REVIEW.md`), or a rule. A new test is always welcome. A new hook, lint rule, review check or written rule needs the earned-rules bar (a repeated mistake, something a review caught that you should have known, a correction a maintainer gave twice, or a bug that reached `main` that a blind re-run review still misses on a small diff (https://github.com/jjgao/agent-workflow-template/issues/4)), and comes as a small instruction PR with its provenance. Anything below the bar is a one-off: record it, change nothing.
 
 ## Never
 

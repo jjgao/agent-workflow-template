@@ -130,10 +130,10 @@ This section covers the development workflow. How the product itself handles unt
 **`verify`** — builds and starts the product, exercises the flows a change touches, and reports the steps and what was seen; "don't report success without them." A skeleton until the first code fills in the commands. It is the smoke-test harness, so it has to stay fast and reliable.
 
 **`retro`** — the "compound" step, run at the retro points in `AGENTS.md`. Retros at each merge and each session end catch feedback while it is fresh, including in-session corrections GitHub never sees; the earned-rules bar keeps them from bloating the instructions. The full retro's checklist:
-1. **Collect:** the milestone PRs' Lessons sections and retro comments, maintainers' comments, CI failures.
-2. **Classify each:** one-off; automate it (test, lint rule, hook — preferred); or instruction (path-scoped rule first, then `AGENTS.md`, or `CLAUDE.md` if Claude-specific).
+1. **Collect:** the milestone PRs' Lessons sections and retro comments, maintainers' comments, CI failures, and outcomes: reverts, fix-forwards, PRs closed without merging. **Replay escaped bugs:** for each bug that reached `main` whose introducing PR is known, check whether review flagged it on that PR; if not and that diff was within the small-PR limit, replay it blind (a fresh subagent reviews only its squash commit's diff against `REVIEW.md`, without being told the bug). A bug it still misses goes to step 2 as a candidate diff-triggered check.
+2. **Classify each:** one-off; automate it (test, lint rule, hook — preferred); a diff-triggered check in `REVIEW.md`; or instruction (path-scoped rule first, then `AGENTS.md`, or `CLAUDE.md` if Claude-specific).
 3. **Write it up:** a PR with the `docs/learnings/` entry, plus small, itemized instruction edits with provenance links for earned rules only. Never rewrite a whole file.
-4. **Prune:** keep `AGENTS.md` and `CLAUDE.md` under 200 lines together; remove duplicates, contradictions and stale rules in them, the rules and the skills. Accretion in the product's own prompts (adapt) is proposed as an implementation PR (§4).
+4. **Prune:** keep `AGENTS.md` and `CLAUDE.md` under 200 lines together; remove duplicates, contradictions and stale rules in them, the rules, the skills and `REVIEW.md`'s diff-triggered checks. Accretion in the product's own prompts (adapt) is proposed as an implementation PR (§4).
 5. **Spec drift:** compare the implementation with the acceptance criteria; propose spec amendments as a PR, never silently.
 6. **Record the signals** (§9).
 
@@ -156,15 +156,17 @@ Evals for `retro` itself are deferred.
 
 ## 9. Learning loop
 
-- **Earned rules only:** a rule is added when a mistake repeats, a review catches something the agent should have known, or a maintainer repeats a correction.
-- **Order of preference:** automation (test, lint, hook), then a path-scoped rule, then `AGENTS.md` (or `CLAUDE.md` if Claude-specific).
+- **Earned rules only:** a rule is added when a mistake repeats, a review catches something the agent should have known, a maintainer repeats a correction, or a bug reaches `main` and a blind re-run review still misses it on a small diff.
+- **Order of preference:** automation (test, lint, hook), then a diff-triggered check in `REVIEW.md` for anything a reviewer can see in a diff, then a path-scoped rule, then `AGENTS.md` (or `CLAUDE.md` if Claude-specific). A review check is tried against merged PRs by subagents told to disprove it before it is proposed. *[from Osmani, "How the Claude Code team thinks about verification"; see Sources]* Diff-triggered checks keep the instructions short: the reviewer applies the few whose trigger matches instead of everyone memorizing past incidents.
 - **Provenance:** every rule links to the PR or comment it came from, so it can be audited and pruned.
 - **Signals**, recorded as a table in each milestone retro's learnings entry:
   - review comments per PR
   - CI fix rounds per PR
   - repeated mistakes (a learning hit twice)
   - eval pass rate
-  - `AGENTS.md` + `CLAUDE.md` line count
+  - **outcomes** *[from Hegazy, "Our PRs doubled every 45 days": review comments are subjective, outcomes aren't]*: reverts and fix-forward PRs, PRs closed without merging, and reviewer recall (bugs that reached `main` which review flagged on the PR that introduced them). Bug-fix PRs name that PR so recall can be counted.
+  - `AGENTS.md` + `CLAUDE.md` line count, and the number of diff-triggered checks
+- **Later:** once about 20 escaped bugs are known, `/eval-builder` can replay them automatically and also measure noise on healthy PRs; it needs a Claude subscription and a full clone.
 
 ## 10. Decisions
 
