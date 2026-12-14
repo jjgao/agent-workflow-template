@@ -458,13 +458,25 @@ test('a shell, git or gh behind a program the guard does not model asks (#15)', 
     'bun x sh -c x', 'corepack pnpm dlx sh -c x', 'timeout 5 flock x bash -c y',
     // a string with a space is not followed as a command name, but still asks
     "node x.mjs 'mkdir -p ~/.config/gh' 'gh pr merge 1'",
+    // abbreviated long options (GNU getopt and argp take unique prefixes)
+    'sort --co=bash big.txt', 'man --pag="sh -c x" ls', 'man --ht=bash ls',
+    // quotes, backslashes and substitutions inside a string
+    'script -qc "gi\'\'t push origin main" /dev/null', 'watch "g\\"\\"it push origin main"', 'ssh host "g\\it push"',
+    'ssh host "gi\\$(:)t push"', "ssh host 'gi`:`t push'",
+    // assignments a modelled command, or a later command, runs; one on its own
+    'GIT_PAGER="git push origin main" git log', 'GIT_SSH_COMMAND="sh -c x" git fetch', 'export PAGER="sh -c x"; man ls',
+    'PAGER="sh -c x"',
   ]) {
     assert.equal(d(cmd), 'ask', cmd);
   }
   // what the followed git or gh command denies is still denied, and a bare push after such a program is denied
   for (const cmd of ['flock /tmp/l git push origin main', 'flock /tmp/l eval git push origin main',
     'flock /tmp/l git fetch --set-upstream https://x/y.git x; git push', 'flock /tmp/l git status; git push',
-    'npx bash -c x && git push']) {
+    'npx bash -c x && git push', 'flock x "/opt/my tools/git" push origin main', 'flock /tmp/git git push origin main',
+    'flock x GIT push origin main', 'GIT push origin main', 'GIT_PAGER="sh -c x" git log; git push',
+    // other shells, fed by a pipe or a heredoc
+    "echo 'git push origin main' | ksh", "ksh <<'EOF'\ngit push origin main\nEOF", 'echo x | tcsh',
+    'fish -c "git push origin main"']) {
     assert.equal(d(cmd), 'deny', cmd);
   }
   // programs that never run an argument as a command, and package-manager commands with no runner word
@@ -472,7 +484,8 @@ test('a shell, git or gh behind a program the guard does not model asks (#15)', 
     'cd git && ls', 'mkdir -p ~/.config/gh', 'jq ".[] | select(.name==\\"git\\")" x.json', 'wc -l .git/config',
     'sort -u gh.txt', 'tail -f log | grep git', 'make test', 'python3 -I tool.py', 'nohup git push origin claude/x',
     'timeout 5 git status', 'sudo apt-get update', 'command -v git', 'rg "git push" docs/', 'man git', 'less README.md',
-    'make CC=gcc', 'FOO=bar npm test', 'ls ~/.config/gh']) {
+    'make CC=gcc', 'FOO=bar npm test', 'ls ~/.config/gh', 'grep -rn SHELL=/bin/bash .', 'echo FOO=git',
+    'GIT_PAGER=less git log', 'export PATH="$HOME/bin:$PATH"', "awk '{print $1}' x", 'sort --check x']) {
     assert.equal(d(cmd), 'pass', cmd);
   }
 });
