@@ -576,7 +576,10 @@ function globMatches(p, name) {
   }
   return reach.includes(name.length);
 }
-const globMatchesRunner = (t) => /[*?[]/.test(t) && [...RUNNERS].find((r) => globMatches(t.toLowerCase(), r));
+// A pattern of only * and ? (dist/*, src/**) names no program in particular, so it doesn't count: asking on every
+// such path argument would prompt on everyday commands (tar czf x.tgz dist/*).
+const globMatchesRunner = (t) => /[*?[]/.test(t) && !/^[*?]+$/.test(t)
+  && [...RUNNERS].find((r) => globMatches(t.toLowerCase(), r));
 // A substitution splitCommands has already checked (marked with a NUL): in an assignment only its output is kept.
 const CHECKED_SUBSTITUTION = /\0(\$\([^)]*\)|`[^`]*`)/g;
 // The first runner word behind a program the guard doesn't model, or null. Takes commandWords' output and the

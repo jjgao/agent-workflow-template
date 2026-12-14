@@ -470,7 +470,7 @@ test('a shell, git or gh behind a program the guard does not model asks (#15)', 
     "ssh host '/usr/bin/gi[t] push origin main'", 'flock /tmp/l /usr/bin/gi? push origin main', '/usr/bin/gi? push origin main',
     'ssh host "\\$\'g\\\\x69t\' push origin main"', 'man -Pbash x.1', 'man -Hbash ls',
     'GIT_PAGER="$(printf \'g%st push origin main\' i)" git log',
-    'flock x gi[!x]', 'flock x g[h-j]t', 'flock x ba?h',
+    'flock x gi[!x]', 'flock x g[h-j]t', 'flock x ba?h', 'flock x [g][i][t]', 'flock x /usr/bin/g*',
   ]) {
     assert.equal(d(cmd), 'ask', cmd);
   }
@@ -498,13 +498,15 @@ test('a shell, git or gh behind a program the guard does not model asks (#15)', 
     'branch="$(git branch --show-current)"', 'SHA=`git rev-parse HEAD`; echo $SHA', 'python3 -I x.py "${HOME}"',
     'export SHA="$(git rev-parse HEAD)"', 'fish x.fish', 'node x.mjs src/*.ts', 'ls *.md',
     // an unclosed [ is literal, as in a shell, and must not crash the hook
-    'flock x [flock', "flock x '[a-'", 'flock x [!g]it']) {
+    'flock x [flock', "flock x '[a-'", 'flock x [!g]it',
+    // a glob of only * and ? names no program in particular
+    'tar czf x.tgz dist/*', "npx eslint 'src/**'", 'zip -r x.zip build/*', "find . -name '*'"]) {
     assert.equal(d(cmd), 'pass', cmd);
   }
   // following every git word is bounded, so a long command still gets a verdict well inside the hook's timeout
   const start = Date.now();
   assert.equal(d('flock x ' + 'git '.repeat(20000)), 'deny');
-  assert.equal(d('flock x ' + '*'.repeat(200000) + 'q'), 'pass'); // and so is matching a glob against runner names
+  assert.equal(d('flock x ' + '*?'.repeat(100000) + 'q'), 'pass'); // and so is matching a glob against runner names
   assert.equal(d('flock x ' + '['.repeat(200000)), 'pass');
   assert.ok(Date.now() - start < 5000, `took ${Date.now() - start} ms`);
 });
