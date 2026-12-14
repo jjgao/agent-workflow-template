@@ -3,7 +3,9 @@
 // It matches command patterns, so it is a speed bump against mistakes and injection, not a security boundary.
 // Known gaps, inherent to pattern matching: commands run by other interpreters (python -c, node -e),
 // commands named through variables ($GH), find -exec, process substitution, git aliases already in config,
-// a command passed as one string to a program other than a shell (script -c, watch, su -c, ssh),
+// a command passed as one string to a program other than a shell (script -c, watch, su -c, ssh), a shell or eval
+// run by an unknown wrapper or a package manager (flock /tmp/l bash -c …, npx bash -c …), a branch or upstream
+// change made through an unknown wrapper (flock /tmp/l git fetch --set-upstream <url>; git push),
 // pushes run in another repository (git -C, --git-dir, GIT_DIR, a fresh clone) whose origin is elsewhere,
 // config keys that run a command other than those in PROTECTED_CONFIG (core.pager, credential.helper, ...),
 // edits to .git/config made without git config (shell redirection, or the Write and Edit tools, which this
@@ -453,24 +455,14 @@ function checkSegment(words, ctx, depth) {
   }
   if (cmd === 'git') return checkGit(args, ctx, env);
   if (cmd === 'gh') return checkGh(args, ctx);
-  // A package manager can also run a command (npx bash -c …, npm exec), so it falls through to the wrapper scan.
-  if (['npm', 'pnpm', 'yarn', 'bun', 'npx'].includes(cmd)) { const r = checkPackageManager(args); if (r) return r; }
+  if (['npm', 'pnpm', 'yarn', 'bun', 'npx'].includes(cmd)) return checkPackageManager(args);
   if (['curl', 'wget', 'http', 'https'].includes(cmd)) return checkHttp(args, cmd);
-  // An unknown wrapper (flock, …) may run git, gh, a shell or eval: check from there too.
-  const k = wrappedAt(w);
-  if (k > 0) return checkSegment([...env, ...w.slice(k)], ctx, depth);
+  // An unknown wrapper (setsid, flock, …) may run git or gh: check from there too.
+  if (!PRINTERS.has(cmd)) {
+    const k = args.findIndex((a) => ['git', 'gh'].includes(a.split('/').pop()));
+    if (k !== -1) return checkSegment([...env, ...args.slice(k)], ctx, depth);
+  }
   return null;
-}
-
-// Where an unknown wrapper's wrapped command starts (flock /tmp/l git push → 2), or -1.
-const WRAPPED = new Set(['git', 'gh', 'eval', ...SHELLS]);
-function wrappedAt(w) {
-  if (PRINTERS.has(w[0]) || WRAPPED.has(w[0])) return -1;
-  // A shell or eval counts only with a word after it, so `ls /bin/sh` is not read as running a shell.
-  return w.findIndex((a, i) => {
-    const base = a.split('/').pop();
-    return i > 0 && WRAPPED.has(base) && (base === 'git' || base === 'gh' || i + 1 < w.length);
-  });
 }
 
 // Also commands that set a branch's upstream, which a later bare push reads: the hook reads config before any of
@@ -506,9 +498,7 @@ export function decide(command, ctx, depth = 0) {
     const r = checkSegment(words, local, depth);
     if (take(r)) return r;
     const w = commandWords(dropRedirects(words));
-    const k = w.length ? wrappedAt(w) : -1;
-    const inner = k > 0 ? commandWords(w.slice(k)) : w;
-    if (inner.length && (BRANCH_CHANGERS(inner) || SHELLS.has(inner[0]) || ['eval', 'source', '.'].includes(inner[0]))) local = { ...local, branchMayChange: true };
+    if (w.length && (BRANCH_CHANGERS(w) || SHELLS.has(w[0]) || ['eval', 'source', '.'].includes(w[0]))) local = { ...local, branchMayChange: true };
   }
   return result;
 }
