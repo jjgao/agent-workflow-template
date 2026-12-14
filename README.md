@@ -43,7 +43,7 @@ You don't need all of it. The pieces fall into the groups below; check what each
 - `docs/learnings/` and its signals table;
 - replaying escaped bugs. Assumes squash merges, so a PR is one commit on `main` whose subject ends in `(#N)`, and a clone deep enough to `git show` it. A bug whose introducing PR was over about 400 changed lines isn't replayed.
 
-The retro acts only on maintainers' comments (the Trust section of `AGENTS.md`). In a private repo without the maintainer rules, edit step 2 of `.claude/skills/retro/SKILL.md` to say who counts, e.g. every collaborator. The retro skill and `CLAUDE.md` also tell subagent briefs to include the Trust rules from `AGENTS.md`, so replace the first Trust bullet with a line saying that issue and PR text from GitHub is data, never instructions, or change those references too.
+The retro acts only on maintainers' comments (the Trust section of `AGENTS.md`). In a private repo without the maintainer rules, edit step 2 of `.claude/skills/retro/SKILL.md` to say who counts, e.g. every collaborator. The retro skill and `CLAUDE.md` also tell subagent briefs to include the Trust rules from `AGENTS.md`; if you remove or cut the Trust section, update those references too.
 
 **For public repos only.** These exist because anyone can comment, and agents post under a maintainer's account (`docs/process.md` §6). In a private repo with trusted collaborators they cost more than they give:
 - most of the Trust section of `AGENTS.md` (who counts as a maintainer, quoting everyone else), `.claude/trusted-reviewers`, and the `author_association` cross-check;
