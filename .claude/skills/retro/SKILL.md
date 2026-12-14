@@ -52,7 +52,7 @@ Once `docs/spec.md` exists, compare what the milestone shipped with its acceptan
 
 ## 5. Prune (milestone)
 
-- `AGENTS.md`, `CLAUDE.md` and any `.claude/rules/*.md` without `paths:` together under about 20 KB (`wc -c`). Bytes, not lines: they are in every request, and one paragraph-length bullet is one line (https://github.com/jjgao/agent-workflow-template/issues/10). Move long paragraphs out:
+- `AGENTS.md`, `CLAUDE.md` and any `.claude/rules/*.md` without `paths:` together under about 20 KB (`wc -c`). Bytes, not lines: they are in every request, and one paragraph-length bullet is one line (https://github.com/jjgao/agent-workflow-template/issues/10). Move long paragraphs out, each keeping its provenance link:
   - about specific files: a path-scoped `.claude/rules/*.md`;
   - visible in a diff: a diff-triggered check in `REVIEW.md`;
   - reasoning: `docs/`.
@@ -74,7 +74,7 @@ Once `docs/spec.md` exists, compare what the milestone shipped with its acceptan
   | Reverts and fix-forward PRs | |
   | PRs closed without merging | |
   | Reviewer recall (escaped bugs flagged on the PR that introduced them) | x of y (n not replayed) |
-  | `AGENTS.md` + `CLAUDE.md` bytes (lines) | |
+  | `AGENTS.md` + `CLAUDE.md` + rules without `paths:`, bytes (lines) | |
   | `REVIEW.md` diff-triggered checks | |
 
 Compare the signals with the previous entry and say in one line whether things improved.
