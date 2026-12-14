@@ -443,85 +443,39 @@ test('setting an upstream earlier in the command denies a later bare push', () =
 test('a shell, git or gh behind a program the guard does not model asks (#15)', () => {
   for (const cmd of [
     'flock /tmp/l bash -c "git push origin main"', 'echo "git push origin main" | flock /tmp/l bash',
-    "flock /tmp/l bash <<'EOF'\ngit push origin main\nEOF", 'flock /tmp/eval bash -c x',
+    "flock /tmp/l bash <<'EOF'\ngit push origin main\nEOF", 'flock /tmp/l git push origin claude/x',
     'npx bash -c "git push origin main"', 'npm exec -- sh -c "git push origin main"', 'pnpm dlx sh -c x', 'bunx sh -c x',
     'yarn dlx sh -c x', 'script -qc "git push origin main" /dev/null', 'watch "git status"', 'su -c "git push origin main"',
-    'ssh host "cd repo && git push origin main"', 'ssh host "$(git push)"', 'xargs -I{} sh -c "echo {}"',
-    'awk "BEGIN{system(\\"git push\\")}"', 'flock /tmp/l git push origin claude/x', 'docker exec c bash -l',
-    'flock /tmp/l git status; git push origin claude/x',
-    // options that make an otherwise inert command run a program, and assignments such a program reads
-    'sort --compress-program=bash big.txt', 'rg --pre bash foo', 'man -P "sh -c x" ls', 'PAGER="sh -c x" man ls',
-    'LESSOPEN="|git push origin main %s" less x',
-    // case (macOS), .exe, paths, quoting and interpreters
-    'flock /tmp/l BASH -c x', 'flock /tmp/l bash.exe -c x', 'flock /tmp/l /usr/bin/env bash -c x', 'flock /tmp/l "ba"sh -c x',
-    'flock /tmp/l python3 -c "import os; os.system(\'git push origin main\')"', 'npx -c "git push origin main"',
-    'bun x sh -c x', 'corepack pnpm dlx sh -c x', 'timeout 5 flock x bash -c y',
-    // a string with a space is not followed as a command name, but still asks
-    "node x.mjs 'mkdir -p ~/.config/gh' 'gh pr merge 1'",
-    // abbreviated long options (GNU getopt and argp take unique prefixes)
-    'sort --co=bash big.txt', 'man --pag="sh -c x" ls', 'man --ht=bash ls',
-    // quotes, backslashes and substitutions inside a string
-    'script -qc "gi\'\'t push origin main" /dev/null', 'watch "g\\"\\"it push origin main"', 'ssh host "g\\it push"',
-    'ssh host "gi\\$(:)t push"', "ssh host 'gi`:`t push'",
-    // assignments a modelled command, or a later command, runs; one on its own
-    'GIT_PAGER="git push origin main" git log', 'GIT_SSH_COMMAND="sh -c x" git fetch', 'export PAGER="sh -c x"; man ls',
-    'PAGER="sh -c x"', "PAGER='$(git push origin main)' man ls", "X='`git push`'",
-    // globs, ANSI-C quoting, attached option values and substitutions that build a runner's name or value
-    "ssh host '/usr/bin/gi[t] push origin main'", 'flock /tmp/l /usr/bin/gi? push origin main', '/usr/bin/gi? push origin main',
-    'ssh host "\\$\'g\\\\x69t\' push origin main"', 'man -Pbash x.1', 'man -Hbash ls',
-    'GIT_PAGER="$(printf \'g%st push origin main\' i)" git log',
-    'flock x gi[!x]', 'flock x g[h-j]t', 'flock x ba?h',
-    // an assignment before a shell or eval, and a NUL that would forge the guard's own substitution mark
-    "GIT_PAGER='sh -c x' bash -c 'git log'", "GIT_PAGER='sh -c x' eval git log", "PAGER='sh -c x' bash --version",
-    "export PAGER=$'\\0''$(git push origin main)'; man ls", "export PAGER='\0$(git push origin main)'; man ls", 'flock x /usr/bin/g*', 'flock x [g]it',
+    'ssh host "cd repo && git push origin main"', 'xargs -I{} sh -c "echo {}"', 'docker exec c bash -l',
+    'timeout 5 flock x bash -c y', 'flock /tmp/l /usr/bin/env bash -c x', 'flock /tmp/l bash.exe -c x',
+    "node x.mjs 'mkdir -p ~/.config/gh' 'gh pr merge 1'", // a string with a space isn't followed as a command name
   ]) {
     assert.equal(d(cmd), 'ask', cmd);
   }
-  // what the followed git or gh command denies is still denied, and a bare push after such a program is denied
+  // what the followed git or gh command denies is still denied, and so is a bare push after such a program
   for (const cmd of ['flock /tmp/l git push origin main', 'flock /tmp/l eval git push origin main',
+    'flock x "/opt/my tools/git" push origin main', 'flock x Gh pr merge 1',
     'flock /tmp/l git fetch --set-upstream https://x/y.git x; git push', 'flock /tmp/l git status; git push',
-    'npx bash -c x && git push', 'flock x "/opt/my tools/git" push origin main', 'flock /tmp/git git push origin main',
-    'flock x GIT push origin main', 'GIT push origin main', 'GIT_PAGER="sh -c x" git log; git push',
-    // other shells, fed by a pipe or a heredoc
-    "echo 'git push origin main' | ksh", "ksh <<'EOF'\ngit push origin main\nEOF", 'echo x | tcsh',
-    'fish -c "git push origin main"', "fish --command 'git push origin main'", "fish --command='git push origin main'",
-    "fish -C 'git push origin main'", "fish --init-command='git push origin main' x", "fish --c 'git push origin main'",
-    "bash -Ec 'git push origin main'", "zsh -Gc 'git push origin main'",
-    "BASH x.sh <<EOF\ngit push origin main\nEOF", "/bin/bash x.sh <<EOF\ngit push origin main\nEOF",
-    // ANSI-C quoting decoded as bash does: a NUL ends the quoted part, \x takes only hex digits, \u and \c
-    "$'gi\\0zz't push origin main", "$'gi\\x00zz't push origin main", "$'gi\\c@zz't push origin main",
-    "$'g\\u0069t' push origin main", "echo $'\\x'; git push origin main", "echo $'\\x7'; git push origin main",
-    "echo $'\\c'; git push origin main; echo 'x'", "echo $'\\c\\\\'; git push origin main; echo 'x'",
-    "$'\\x{67}it' push origin main", "flock x $'\\x{67}it' push origin main"]) {
+    'npx bash -c x && git push',
+    // other shells, case-insensitive command names, and a shell named by path or in capitals before a heredoc
+    "echo 'git push origin main' | ksh", 'tcsh -c "git push origin main"', "fish --command 'git push origin main'",
+    "fish -C 'git push origin main'", "fish --init-command='git push origin main' x", "bash -Ec 'git push origin main'",
+    'GIT push origin main', "BASH x.sh <<EOF\ngit push origin main\nEOF", "/bin/bash x.sh <<EOF\ngit push origin main\nEOF"]) {
     assert.equal(d(cmd), 'deny', cmd);
   }
-  // programs that never run an argument as a command, and package-manager commands with no runner word
+  // programs that never run an argument as a command, and everyday commands with no runner word
   for (const cmd of ['npm test', 'npm install', 'npm run build', 'npx tsc --noEmit', 'npm i git-url-parse',
     'cd git && ls', 'mkdir -p ~/.config/gh', 'jq ".[] | select(.name==\\"git\\")" x.json', 'wc -l .git/config',
     'sort -u gh.txt', 'tail -f log | grep git', 'make test', 'python3 -I tool.py', 'nohup git push origin claude/x',
     'timeout 5 git status', 'sudo apt-get update', 'command -v git', 'rg "git push" docs/', 'man git', 'less README.md',
-    'make CC=gcc', 'FOO=bar npm test', 'ls ~/.config/gh', 'grep -rn SHELL=/bin/bash .', 'echo FOO=git',
-    'GIT_PAGER=less git log', 'export PATH="$HOME/bin:$PATH"', "awk '{print $1}' x", 'sort --check x',
-    // a double-quoted substitution is checked as a command of its own, and an assignment keeps only its output
-    'branch="$(git branch --show-current)"', 'SHA=`git rev-parse HEAD`; echo $SHA', 'python3 -I x.py "${HOME}"',
-    'export SHA="$(git rev-parse HEAD)"', 'fish x.fish', 'node x.mjs src/*.ts', 'ls *.md',
-    // an unclosed [ is literal, as in a shell, and must not crash the hook
-    'flock x [flock', "flock x '[a-'", 'flock x [!g]it',
-    // a glob of only * and ? names no program in particular
-    'tar czf x.tgz dist/*', "npx eslint 'src/**'", 'zip -r x.zip build/*', "find . -name '*'",
-    "sed -E 's/[a-z]*$//' x", "awk '{print $1 * 2}' x", 'case $x in *.md) echo a;; *) echo b;; esac',
-    "rsync -a --exclude='*' src/ dst/", 'bash -c "npm test"', 'FOO=1 bash -c "npm test"', 'eval "npm test"']) {
+    'FOO=bar npm test', 'branch="$(git branch --show-current)"', 'eval "$(ssh-agent -s)"', 'tar czf x.tgz dist/*',
+    'node --test "test/**/*.mjs"', 'fish x.fish', 'export SHA="$(git rev-parse HEAD)"']) {
     assert.equal(d(cmd), 'pass', cmd);
   }
-  // following every git word is bounded, so a long command still gets a verdict well inside the hook's timeout
-  const start = Date.now();
-  assert.equal(d('flock x ' + 'git '.repeat(20000)), 'deny');
-  assert.equal(d('flock x ' + '*?'.repeat(100000) + 'q'), 'pass'); // and so is matching a glob against runner names
-  assert.equal(d('flock x ' + '['.repeat(200000)), 'pass');
-  assert.ok(Date.now() - start < 5000, `took ${Date.now() - start} ms`);
-  // a prompt that quotes a word from the command stays short, and holds no control characters
-  assert.ok(decide('flock x ' + '*'.repeat(50000) + 'gi?', ctx).reason.length < 300);
-  assert.doesNotMatch(decide("flock x g$'[\\x1b[2Ki]'t", ctx).reason, /[\x00-\x1f]/);
+  // a prompt quoting the command name stays short and free of control characters
+  const r = decide('$\'fl\\x1bock\'' + 'x'.repeat(5000) + ' bash', ctx);
+  assert.equal(r.decision, 'ask');
+  assert.ok(r.reason.length < 300 && !/[\x00-\x1f]/.test(r.reason));
 });
 
 test('the hook timeout in settings.json outlasts the lookup budget', () => {
