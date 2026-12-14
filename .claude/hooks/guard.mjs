@@ -5,7 +5,8 @@
 // commands named through variables ($GH), find -exec, process substitution, git aliases already in config,
 // a command passed as one string to a program other than a shell (script -c, watch, su -c, ssh), a shell or eval
 // run by an unknown wrapper (flock /tmp/l bash -c …), anything run by a package manager (npx bash -c …, npm exec --
-// git push …), a branch or upstream change made through either (https://github.com/jjgao/agent-workflow-template/issues/15),
+// git push …), a branch or upstream change made through either, or by a program run directly (./switch.sh, make)
+// (https://github.com/jjgao/agent-workflow-template/issues/15),
 // pushes run in another repository (git -C, --git-dir, GIT_DIR, a fresh clone) whose origin is elsewhere,
 // config keys that run a command other than those in PROTECTED_CONFIG (core.pager, credential.helper, ...),
 // edits to .git/config made without git config (shell redirection, or the Write and Edit tools, which this
@@ -470,6 +471,7 @@ function checkSegment(words, ctx, depth) {
 const setsUpstream = (a, opt) => a.length >= 5 && opt.startsWith(a.split('=')[0]);
 const BRANCH_CHANGERS = (w) => ['cd', 'pushd', 'popd'].includes(w[0])
   || (w[0] === 'git' && w.some((a) => ['switch', 'worktree', 'symbolic-ref'].includes(a)))
+  || (w[0] === 'git' && w.includes('stash') && w.includes('branch'))
   || (w[0] === 'git' && (w.includes('fetch') || w.includes('pull')) && w.some((a) => setsUpstream(a, '--set-upstream')))
   || (w[0] === 'git' && w.includes('branch') && w.some((a) => /^-[a-zA-Z]*u/.test(a) || setsUpstream(a, '--set-upstream-to')))
   || (w[0] === 'git' && w.includes('branch') && w.some((a) => /^(-m|-M|--move|-c|-C|--copy)$/.test(a)))
@@ -483,7 +485,7 @@ export function decide(command, ctx, depth = 0) {
     if (r?.decision === 'ask' && !result) result = r;
     return false;
   };
-  // Heredoc bodies fed to a shell are commands too. A nested shell (here, `bash -c`, `eval` or a script) may change
+  // Heredoc bodies fed to a shell are commands too. A nested shell (here, `bash -c`, `eval`, `source` or a script passed to a shell) may change
   // the branch or upstream for the commands after it, and its checks don't reach them, so count it as a change.
   let nested = false;
   for (const { opener, body } of stripHeredocs(command).bodies) {
