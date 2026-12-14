@@ -14,6 +14,10 @@
 
 Reserve Important for findings that would give a wrong result, break an acceptance criterion in `docs/spec.md` or a documented contract, leak a secret or private data, weaken a guardrail (the guard, the trust rules in `AGENTS.md`, CI), or block a rollback. Style, naming and refactoring are Nit at most.
 
+## Nit
+
+A real issue that doesn't block merging. Report at most five (below).
+
 ## Pre-existing
 
 A bug the change neither introduced nor made worse is Pre-existing, whatever its impact. Report it as Pre-existing; don't hold the PR to it.
@@ -28,7 +32,7 @@ A bug the change neither introduced nor made worse is Pre-existing, whatever its
 
 ## Always check
 
-- **A change to a check is Important unless the PR description lists it** under "Instruction changes" or "Changed expected answers". Checks are: `.claude/**` (the guard and its tests, `settings.json`, which turns the guard on, `trusted-reviewers`, agents, skills, rules), `.github/workflows/**`, `REVIEW.md`, `AGENTS.md`, `CLAUDE.md`, an eval's expected answer, and any test that is deleted, skipped or loosened.
+- **A change to a check is Important unless it is listed:** in the PR description under "Instruction changes" or "Changed expected answers", or, when the review runs before the PR exists, in the commit messages. Checks are: `.claude/**` (the guard and its tests, `settings.json`, which turns the guard on, `trusted-reviewers`, agents, skills, rules), `.github/workflows/**`, `REVIEW.md`, `AGENTS.md`, `CLAUDE.md`, an eval's expected answer, and any test that is deleted, skipped or loosened.
 - A bug fix includes a regression test or eval.
 - Workflows never use `pull_request_target`, and their `permissions` default to `contents: read`.
 - Each new block or allow in `.claude/hooks/guard.mjs` has a test in `.claude/hooks/guard.test.mjs`.
