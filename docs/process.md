@@ -24,7 +24,7 @@ All of these live in the repo and change only through PRs.
 | `evals/` | Eval tasks derived from the acceptance criteria, and the harness (§8). |
 | `test/behavior/` | Committed snapshots of the server's tool list and of fixed tool calls on fixtures (§5). |
 | `AGENTS.md` | Rules for any coding agent: commands, workflow, never-list, trust, API gotchas. |
-| `CLAUDE.md` | Imports `AGENTS.md` and adds Claude Code specifics. Together, with any `.claude/rules/*.md` that has no `paths:`, **under about 20 KB**: every request of every session carries them, so they are measured in bytes, a proxy for tokens, not lines (§9). |
+| `CLAUDE.md` | Imports `AGENTS.md` and adds Claude Code specifics. Together, with any file they import with `@` and any `.claude/rules/*.md` that has no `paths:`, **under about 20 KB**: every request of every session carries them, so they are measured in bytes, a proxy for tokens, not lines (§9). |
 | `.claude/rules/*.md` | Path-scoped rules (e.g. only for `src/tools/**`), loaded only when matching files are touched. |
 | `.claude/skills/` | Procedures: `retro` and a `verify` skeleton now; `milestone` and `eval-run` with the first code (§7). |
 | `.claude/agents/spec-reviewer.md` | Read-only reviewer subagent (§7). |
@@ -133,7 +133,7 @@ This section covers the development workflow. How the product itself handles unt
 1. **Collect:** the milestone PRs' Lessons sections and retro comments, maintainers' comments, CI failures, and outcomes: reverts, fix-forwards, PRs closed without merging. **Replay escaped bugs:** for each bug that reached `main` whose introducing PR is known, check whether review flagged it on that PR; if not and that diff was within the small-PR limit, replay it blind (a fresh subagent reviews only its squash commit's diff against `REVIEW.md`, without being told the bug). A bug it still misses goes to step 2 as a candidate diff-triggered check.
 2. **Classify each:** one-off; automate it (test, lint rule, hook — preferred); a diff-triggered check in `REVIEW.md`; or instruction (path-scoped rule first, then `AGENTS.md`, or `CLAUDE.md` if Claude-specific).
 3. **Write it up:** a PR with the `docs/learnings/` entry, plus small, itemized instruction edits with provenance links for earned rules only. Never rewrite a whole file.
-4. **Prune:** keep `AGENTS.md`, `CLAUDE.md` and any rule file without `paths:` under about 20 KB together (`wc -c`); move a long paragraph, keeping its provenance link, to a path-scoped `.claude/rules/*.md` if it is about specific files, to `REVIEW.md` if a reviewer can see it in a diff, or to `docs/` if it is reasoning; remove duplicates, contradictions and stale rules in them, the rules, the skills and `REVIEW.md`'s diff-triggered checks. Accretion in the product's own prompts (adapt) is proposed as an implementation PR (§4).
+4. **Prune:** keep `AGENTS.md`, `CLAUDE.md`, their `@` imports and any rule file without `paths:` under about 20 KB together (`wc -c`); move a long paragraph, keeping its provenance link, to a path-scoped `.claude/rules/*.md` if it is about specific files, to `REVIEW.md` if a reviewer can see it in a diff (tested as a review check, step 2), or to `docs/` if it is reasoning; remove duplicates, contradictions and stale rules in them, the rules, the skills and `REVIEW.md`'s diff-triggered checks. Accretion in the product's own prompts (adapt) is proposed as an implementation PR (§4).
 5. **Spec drift:** compare the implementation with the acceptance criteria; propose spec amendments as a PR, never silently.
 6. **Record the signals** (§9).
 

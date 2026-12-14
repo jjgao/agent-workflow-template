@@ -52,9 +52,9 @@ Once `docs/spec.md` exists, compare what the milestone shipped with its acceptan
 
 ## 5. Prune (milestone)
 
-- `AGENTS.md`, `CLAUDE.md` and any `.claude/rules/*.md` without `paths:` together under about 20 KB (`wc -c`). Bytes, not lines: they are in every request, and one paragraph-length bullet is one line (https://github.com/jjgao/agent-workflow-template/issues/10). Move long paragraphs out, each keeping its provenance link:
+- `AGENTS.md`, `CLAUDE.md`, any file they import with `@`, and any `.claude/rules/*.md` without `paths:`, together under about 20 KB (`wc -c`). Bytes, not lines: they are in every request, and one paragraph-length bullet is one line (https://github.com/jjgao/agent-workflow-template/issues/10). Move long paragraphs out, each keeping its provenance link:
   - about specific files: a path-scoped `.claude/rules/*.md`;
-  - visible in a diff: a diff-triggered check in `REVIEW.md`;
+  - visible in a diff: a diff-triggered check in `REVIEW.md`, tested as step 3 says;
   - reasoning: `docs/`.
 - Remove duplicates, contradictions and rules about paths or tools that no longer exist; check rules, skills and `.claude/agents/` too.
 - Propose deleting rules whose cause is now covered by a test or hook.
