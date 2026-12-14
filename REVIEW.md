@@ -32,7 +32,7 @@ A bug the change neither introduced nor made worse is Pre-existing, whatever its
 
 ## Always check
 
-- **A change to a check is Important unless it is listed:** in the PR description under "Instruction changes" or "Changed expected answers", or, when the review runs before the PR exists, in the commit messages. Checks are: `.claude/**` (the guard and its tests, `settings.json`, which turns the guard on, `trusted-reviewers`, agents, skills, rules), `.github/workflows/**`, `REVIEW.md`, `AGENTS.md`, `CLAUDE.md`, an eval's expected answer, and any test that is deleted, skipped or loosened.
+- **A change to a check is Important unless it is listed:** in the PR description under "Instruction changes" or "Changed expected answers", or, when the review runs before the PR exists, in the commit messages or the request that started the review. Checks are: `.claude/**` (the guard and its tests, `settings.json`, which turns the guard on, `trusted-reviewers`, agents, skills, rules), `.github/workflows/**`, `REVIEW.md`, `AGENTS.md`, `CLAUDE.md`, an eval's expected answer, and any test that is deleted, skipped or loosened.
 - A bug fix includes a regression test or eval.
 - Workflows never use `pull_request_target`, and their `permissions` default to `contents: read`.
 - Each new block or allow in `.claude/hooks/guard.mjs` has a test in `.claude/hooks/guard.test.mjs`.
