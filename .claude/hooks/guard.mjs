@@ -23,6 +23,7 @@
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
+import { Worker, isMainThread, workerData, parentPort } from 'node:worker_threads';
 
 const OWN_BRANCH = /^claude\/[\w.\/-]+$/;
 const PROTECTED_BRANCH = /^(main|master)$/;
@@ -632,25 +633,59 @@ export function defaultContext(cwd, { budgetMs = LOOKUP_BUDGET_MS, exec = execFi
   };
 }
 
-function main() {
+// One deadline for the whole decision, parsing and lookups together, below the hook's timeout in
+// .claude/settings.json and above the lookup budget: a hook that times out gives no verdict and the command runs,
+// and slow parsing paths keep turning up, so the decision runs in a worker and denies when the deadline passes
+// rather than each path being made fast (https://github.com/jjgao/agent-workflow-template/issues/24).
+export const DECISION_DEADLINE_MS = 25000;
+
+function verdict(input) {
+  const ctx = defaultContext(input.cwd || process.cwd());
+  if (['Bash', 'Monitor'].includes(input.tool_name)) return decide(String(input.tool_input?.command ?? ''), ctx);
+  if (String(input.tool_name).startsWith('mcp__')) return decideMcp(input.tool_name, input.tool_input, ctx);
+  return null;
+}
+
+// Resolves to the decision, or to a deny if the worker fails or hasn't answered within ms.
+export function decideWithDeadline(input, ms = DECISION_DEADLINE_MS) {
+  return new Promise((resolve) => {
+    let done = false;
+    const worker = new Worker(new URL(import.meta.url), { workerData: { guardInput: input } });
+    const finish = (d) => {
+      if (done) return;
+      done = true;
+      clearTimeout(timer);
+      worker.terminate();
+      resolve(d);
+    };
+    const timer = setTimeout(() => finish(deny(`couldn't check this command within ${ms / 1000} s; run it as smaller commands`)), ms);
+    worker.once('message', (d) => finish(d));
+    worker.once('error', (e) => finish(deny(`guard error, failing closed: ${e.message}`)));
+    worker.once('exit', (code) => finish(deny(`guard error, failing closed: worker exited with ${code}`)));
+  });
+}
+
+async function main() {
   let decision;
   try {
-    const input = JSON.parse(readFileSync(0, 'utf8'));
-    const ctx = defaultContext(input.cwd || process.cwd());
-    if (['Bash', 'Monitor'].includes(input.tool_name)) decision = decide(String(input.tool_input?.command ?? ''), ctx);
-    else if (String(input.tool_name).startsWith('mcp__')) decision = decideMcp(input.tool_name, input.tool_input, ctx);
-    else return;
+    decision = await decideWithDeadline(JSON.parse(readFileSync(0, 'utf8')));
   } catch (err) {
     decision = deny(`guard error, failing closed: ${err.message}`);
   }
-  if (!decision) return;
-  process.stdout.write(JSON.stringify({
+  // process.exit still waits for a worker blocked in a lookup, but every lookup ends within LOOKUP_BUDGET_MS of the
+  // worker starting, before the deadline; a worker running JavaScript stops at once. Exit after stdout is flushed.
+  const out = decision ? JSON.stringify({
     hookSpecificOutput: {
       hookEventName: 'PreToolUse',
       permissionDecision: decision.decision,
       permissionDecisionReason: `guard: ${decision.reason}`,
     },
-  }));
+  }) : '';
+  process.stdout.write(out, () => process.exit(0));
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) main();
+if (!isMainThread && workerData?.guardInput) {
+  let d;
+  try { d = verdict(workerData.guardInput); } catch (err) { d = deny(`guard error, failing closed: ${err.message}`); }
+  parentPort.postMessage(d ?? null);
+} else if (isMainThread && process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) main();
