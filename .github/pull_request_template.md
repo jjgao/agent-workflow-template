@@ -1,5 +1,6 @@
 <!-- Always fill in Linked issue, What and why, Commands run, Reviewer findings and Lessons. Fill in the others when
-     they apply (Instruction changes whenever a check changes) and delete the rest rather than writing "n/a".
+     they apply (Instruction changes whenever a check changes,
+     Changed expected answers whenever an existing eval answer changes) and delete the rest rather than writing "n/a".
      Agents: end the description with your footer line (AGENTS.md, Trust); marking ready and editing your own PR depend on it. -->
 
 ## Linked issue
