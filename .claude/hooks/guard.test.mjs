@@ -395,7 +395,54 @@ test('a push names its target, so nothing earlier in the command can redirect it
     'bash -c "npm test" && git push origin claude/x', 'git stash && git push origin claude/x']) {
     assert.equal(d(cmd), 'pass', cmd);
   }
-  for (const cmd of ['ls -l /bin/sh', 'apt-get install -y bash', 'file /bin/sh /bin/bash', 'ls git']) assert.equal(d(cmd), 'pass', cmd);
+  for (const cmd of ['ls -l /bin/sh', 'file /bin/sh /bin/bash', 'ls git']) assert.equal(d(cmd), 'pass', cmd);
+  // An installer is a program the guard doesn't model, so a shell's name after it asks (#15).
+  assert.equal(d('apt-get install -y bash'), 'ask');
+});
+
+test('a shell, git or gh behind a program the guard does not model asks (#15)', () => {
+  for (const cmd of [
+    'flock /tmp/l bash -c "git push origin main"', 'echo "git push origin main" | flock /tmp/l bash',
+    "flock /tmp/l bash <<'EOF'\ngit push origin main\nEOF", 'flock /tmp/l git push origin claude/x',
+    'npx bash -c "git push origin main"', 'npm exec -- sh -c "git push origin main"', 'pnpm dlx sh -c x', 'bunx sh -c x',
+    'yarn dlx sh -c x', 'script -qc "git push origin main" /dev/null', 'watch "git status"', 'su -c "git push origin main"',
+    'ssh host "cd repo && git push origin main"', 'xargs -I{} sh -c "echo {}"', 'docker exec c bash -l',
+    'timeout 5 flock x bash -c y', 'flock /tmp/l /usr/bin/env bash -c x', 'flock /tmp/l bash.exe -c x',
+    "node x.mjs 'mkdir -p ~/.config/gh' 'gh pr merge 1'", // a string with a space isn't followed as a command name
+    'flock /tmp/l source x.sh', 'flock /tmp/l wget -qO- x', 'xargs -n1 sh -c x', 'flock /tmp/l mksh -c x',
+    "fish -c 'flock x bash' -C 'echo hi'",
+  ]) {
+    assert.equal(d(cmd), 'ask', cmd);
+  }
+  // what the followed git or gh command denies is still denied
+  for (const cmd of ['flock /tmp/l git push origin main', 'flock /tmp/l eval git push origin main',
+    'flock x "/opt/my tools/git" push origin main', 'flock x Gh pr merge 1',
+    'flock /tmp/l git fetch --set-upstream https://x/y.git x; git push', 'flock /tmp/l git status; git push',
+    'npx bash -c x && git push',
+    // other shells, case-insensitive command names, and a shell named by path or in capitals before a heredoc
+    "echo 'git push origin main' | ksh", 'tcsh -c "git push origin main"', "fish --command 'git push origin main'",
+    "fish -C 'git push origin main'", "fish --init-command='git push origin main' x", "bash -Ec 'git push origin main'",
+    'csh -c "git push origin main"', "mksh <<'EOF'\ngit push origin main\nEOF",
+    "fish -c 'flock x bash' -C 'git push origin main'", // a later script that denies wins over an earlier ask
+    'GIT push origin main', "BASH x.sh <<EOF\ngit push origin main\nEOF", "/bin/bash x.sh <<EOF\ngit push origin main\nEOF"]) {
+    assert.equal(d(cmd), 'deny', cmd);
+  }
+  // programs that never run an argument as a command, and everyday commands with no runner word
+  for (const cmd of ['npm test', 'npm install', 'npm run build', 'npx tsc --noEmit', 'npm i git-url-parse',
+    'cd git && ls', 'mkdir -p ~/.config/gh', 'jq ".[] | select(.name==\\"git\\")" x.json', 'wc -l .git/config',
+    'sort -u gh.txt', 'tail -f log | grep git', 'make test', 'python3 -I tool.py', 'nohup git push origin claude/x',
+    'timeout 5 git status', 'sudo apt-get update', 'command -v git', 'rg "git push" docs/', 'man git', 'less README.md',
+    'FOO=bar npm test', 'branch="$(git branch --show-current)"', 'eval "$(ssh-agent -s)"', 'tar czf x.tgz dist/*',
+    'node --test "test/**/*.mjs"', 'fish x.fish', 'export SHA="$(git rev-parse HEAD)"',
+    // sed scripts and xargs running a non-runner name git and gh often; loop values are text
+    "sed -n '/git push/p' docs/process.md", "sed -i 's/gh pr/gh api/' f", "git ls-files | xargs grep -n 'gh api'",
+    'for s in bash zsh; do echo $s; done']) {
+    assert.equal(d(cmd), 'pass', cmd);
+  }
+  // a prompt quoting the command name stays short and free of control characters
+  const r = decide('$\'fl\\x1bock\'' + 'x'.repeat(5000) + ' bash', ctx);
+  assert.equal(r.decision, 'ask');
+  assert.ok(r.reason.length < 300 && !/[\x00-\x1f]/.test(r.reason));
 });
 
 test('the hook timeout in settings.json outlasts the lookup budget', () => {
