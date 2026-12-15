@@ -39,8 +39,9 @@ Closes #  <!-- or "Part of #N" -->
 ## Reviewer findings
 
 <!-- /code-review and spec-reviewer output, the commit each one reviewed, and what was done about each finding.
-     Re-run them if commits landed after that commit. A PR that changes REVIEW.md is judged by main's copy, not its
-     own. If it adds or changes a diff-triggered check, add the results of (a)-(c) of the retro skill's review-check test as its evidence. -->
+     Name any later commit they didn't review and why (CLAUDE.md says when to
+     re-run). A PR that changes REVIEW.md is judged by main's copy, not its own.
+     If it adds or changes a diff-triggered check, add the results of (a)-(c) of the retro skill's review-check test as its evidence. -->
 
 ## Assumptions
 
