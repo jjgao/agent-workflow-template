@@ -31,7 +31,7 @@ None yet. The PR that adds or changes the check command (`<CHECK COMMAND>`) upda
 
 At each of these points, look back and classify what you find (the `retro` skill has the steps):
 
-- **After a PR merges** (one you merged on request, or one you find merged at the start of a session): read its maintainer comments, CI fix rounds and Lessons section. If any of them holds something to classify, post a short retro comment on the PR: what you learned and how you classified each item. If none does, post nothing. Escaped bugs are replayed at the milestone retro.
+- **After a PR merges** (one you merged on request, or one you find merged at the start of a session): read its maintainer comments, CI fix rounds and Lessons section. If it has a maintainer correction, a CI fix round or a Lessons entry, post a short retro comment on the PR: what you learned and how you classified each item. Otherwise post nothing; escaped bugs are replayed at the milestone retro (https://github.com/jjgao/agent-workflow-template/issues/29).
 - **Before you end a session or hand back a finished task:** list the corrections a maintainer made in the session itself, since GitHub never sees them. Add them to the open PR's Lessons section, or to a comment on the task's issue. Leave out security weaknesses and anything said in confidence; tell the maintainer in the session instead, since the repo is public.
 - **After each milestone:** the full retro over its PRs and retro comments, with pruning, and a PR adding its `docs/learnings/` entry and signals table (always opened, even if no rule changes).
 
