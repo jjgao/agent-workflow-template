@@ -16,7 +16,7 @@ Reserve Important for findings that would give a wrong result, break an acceptan
 
 ## Nit
 
-A real issue that doesn't block merging. Report at most five (below).
+A real issue that doesn't block merging.
 
 ## Pre-existing
 
