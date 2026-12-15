@@ -22,6 +22,8 @@ The caller gives you a base ref (default `origin/main`). Get the change with `gi
 - scope beyond the stated users and goals
 - product security: how tool arguments and upstream data are treated as untrusted
 
+If no `docs/spec.md` exists at the base and this isn't a spec PR, say so and stop.
+
 **Otherwise**, review the implementation against the spec:
 - behaviour that contradicts an acceptance criterion, with its ID
 - criteria the PR claims to cover but doesn't, or covers without a test or eval
@@ -29,7 +31,6 @@ The caller gives you a base ref (default `origin/main`). Get the change with `gi
 - changes to tool names, descriptions or schemas without matching behaviour snapshots
 - violations of the rules in `AGENTS.md`, of the `.claude/rules/*.md` with no `paths:` or that match the diff, and of the "Always check" and matching "Diff-triggered checks" items in `REVIEW.md`
 - project-specific pitfalls listed in `AGENTS.md` that the code ignores
-- a bug fix without a `Bug introduced by: #N` (or `unknown`) line, outside an HTML comment, in its description, or, before the PR exists, in its commit messages: a Nit, because the retro counts escaped bugs from that line (from genome-nexus/genome-nexus-mcp#116, via https://github.com/jjgao/agent-workflow-template/issues/9)
 
 Skip style, naming and formatting; linters own those.
 

@@ -33,7 +33,8 @@ A bug the change neither introduced nor made worse is Pre-existing, whatever its
 ## Always check
 
 - **A change to a check is Important unless it is listed:** in the PR description under "Instruction changes" or "Changed expected answers", or, when the review runs before the PR exists, in the commit messages or the request that started the review. Checks are: `.claude/**` (the guard and its tests, `settings.json`, which turns the guard on, `trusted-reviewers`, agents, skills, rules), `.github/workflows/**`, `REVIEW.md`, `AGENTS.md`, `CLAUDE.md`, an eval's expected answer, and any test that is deleted, skipped or loosened.
-- A bug fix includes a regression test or eval.
+- A bug fix includes a regression test or eval, and a `Bug introduced by: #N` (or `unknown`) line outside an HTML comment in its description, or, before the PR exists, in its commit messages; a missing line is a Nit (the retro counts escaped bugs from it; moved from `spec-reviewer`, https://github.com/jjgao/agent-workflow-template/issues/29).
+- A new or changed rule in `AGENTS.md`, `CLAUDE.md`, `REVIEW.md` or `.claude/**` links to the PR, comment or session it came from (`AGENTS.md`, Instruction changes).
 - Workflows never use `pull_request_target`, and their `permissions` default to `contents: read`.
 - Each new block or allow in `.claude/hooks/guard.mjs` has a test in `.claude/hooks/guard.test.mjs`.
 

@@ -55,7 +55,7 @@ The rules (ready issues, draft PRs, linked issues, merging) are under "How work 
 | **G3 Each implementation PR** | Intent and behaviour, with the evidence the PR template asks for | merging |
 | **G4 Release or deployment** | Any npm publish or deployment, as the plan sequences them | a maintainer's request in the session |
 
-Rules for PRs at G3 (evidence before claims, small PRs, listing changed expected answers, instruction changes in their own PR) are in `AGENTS.md`. `spec-reviewer` also flags unlisted changes to expected answers. Changes to model-facing text the product ships (adapt: e.g. an MCP server's instructions and tool descriptions) count as behaviour changes and get the eval comparison (§8).
+Rules for PRs at G3 (evidence before claims, small PRs, listing changed expected answers, instruction changes in their own PR) are in `AGENTS.md`. The reviewers also flag unlisted changes to expected answers (`REVIEW.md`, Always check). Changes to model-facing text the product ships (adapt: e.g. an MCP server's instructions and tool descriptions) count as behaviour changes and get the eval comparison (§8).
 
 ## 5. Guardrails
 
