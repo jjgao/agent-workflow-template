@@ -230,7 +230,14 @@ function checkGitPush(args) {
 const PROTECTED_CONFIG = /^(user\.|alias\.|include\.path$|includeif\..+\.path$|core\.(hookspath|sshcommand|fsmonitor)$|push\.default$|remote\.pushdefault$|remote\.[^.]+\.(push|mirror|url|pushurl)$|branch\..+\.(remote|pushremote)$|url\.)/i;
 
 // Values that turn a command-running key off (git -c core.fsmonitor= -c core.hooksPath=/dev/null log): allowed.
-const SWITCHED_OFF = /^core\.(fsmonitor=(false)?|hookspath=\/dev\/null)$/i;
+// Keys ignore case; the hooksPath value is a path, so it must match exactly (/DEV/NULL is an ordinary directory).
+const switchedOff = (kv) => {
+  const eq = kv.indexOf('=');
+  if (eq === -1) return false;
+  const key = kv.slice(0, eq).toLowerCase();
+  const value = kv.slice(eq + 1);
+  return (key === 'core.fsmonitor' && /^(false)?$/i.test(value)) || (key === 'core.hookspath' && value === '/dev/null');
+};
 
 function checkGit(args, ctx, env = []) {
   if (env.some((a) => /^GIT_CONFIG/.test(a))) return deny('set git config through files reviewed in a PR, not GIT_CONFIG_* variables');
@@ -240,7 +247,7 @@ function checkGit(args, ctx, env = []) {
     if (a === '-C') { i += 2; continue; }
     if (a === '-c') {
       const kv = args[i + 1] || '';
-      if (PROTECTED_CONFIG.test(kv.split('=')[0]) && !SWITCHED_OFF.test(kv)) return deny(`git -c ${kv} is not allowed`);
+      if (PROTECTED_CONFIG.test(kv.split('=')[0]) && !switchedOff(kv)) return deny(`git -c ${kv} is not allowed`);
       i += 2; continue;
     }
     const cfgEnv = a === '--config-env' ? args[i + 1] : a.match(/^--config-env=(.*)$/)?.[1];
@@ -551,7 +558,6 @@ export function defaultContext(cwd, { budgetMs = LOOKUP_BUDGET_MS, exec = execFi
     return r.out;
   };
   return {
-    cwd,
     fetchPost: (endpoint) => JSON.parse(run('gh', ['api', endpoint, '--jq', '{body: (.body // ""), login: .user.login}'])),
     // the project's origin, not the hook's cwd, which may be a nested clone of another repository
     originRepo: () => repoFromUrl(run('git', ['-C', process.env.CLAUDE_PROJECT_DIR || cwd, 'remote', 'get-url', PUSH_REMOTE])),
