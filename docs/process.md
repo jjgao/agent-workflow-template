@@ -55,7 +55,7 @@ The rules (ready issues, draft PRs, linked issues, merging) are under "How work 
 | **G3 Each implementation PR** | Intent and behaviour, with the evidence the PR template asks for | merging |
 | **G4 Release or deployment** | Any npm publish or deployment, as the plan sequences them | a maintainer's request in the session |
 
-Rules for PRs at G3 (evidence before claims, small PRs, listing changed expected answers, instruction changes in their own PR) are in `AGENTS.md`. `spec-reviewer` also flags unlisted changes to expected answers. Changes to model-facing text the product ships (adapt: e.g. an MCP server's instructions and tool descriptions) count as behaviour changes and get the eval comparison (§8).
+Rules for PRs at G3 (evidence before claims, small PRs, listing changed expected answers, instruction changes in their own PR) are in `AGENTS.md`. The reviewers also flag unlisted changes to expected answers (`REVIEW.md`, Always check). Changes to model-facing text the product ships (adapt: e.g. an MCP server's instructions and tool descriptions) count as behaviour changes and get the eval comparison (§8).
 
 ## 5. Guardrails
 
@@ -139,7 +139,7 @@ This section covers the development workflow. How the product itself handles unt
 
 **`spec-reviewer` subagent** — read-only by instruction: its tools are Read, Grep, Glob and Bash, and Bash is meant only for `git diff`, `log` and `show`. It sees the diff and the base ref's `docs/spec.md`, `AGENTS.md`, `REVIEW.md` and the `.claude/rules/*.md` with no `paths:` or matching the diff, but not how the code was written, and reports correctness against the spec, any unlisted change to a check or an expected eval answer, and the commit it reviewed. It is told to skip style.
 
-**`/code-review`** — the bug-finding reviewer, run before each PR beside `spec-reviewer`, which checks the spec and the rules instead. It follows the root `REVIEW.md` from `main`. Findings use one scale across both: Important, Nit, Pre-existing (a bug the change didn't introduce, which the PR isn't held to). *[from Osmani, "How the Claude Code team thinks about verification"; see Sources]* Tune these two (`REVIEW.md`, the subagent's prompt) rather than stacking a third reviewer, and in later rounds review only the new commits without reopening resolved findings.
+**`/code-review`** — the bug-finding reviewer, run before each PR; `spec-reviewer`, which checks the spec and the rules instead, joins it on spec PRs and once the spec exists (https://github.com/jjgao/agent-workflow-template/issues/29). It follows the root `REVIEW.md` from `main`. Findings use one scale across both: Important, Nit, Pre-existing (a bug the change didn't introduce, which the PR isn't held to). *[from Osmani, "How the Claude Code team thinks about verification"; see Sources]* Tune these two (`REVIEW.md`, the subagent's prompt) rather than stacking a third reviewer, and in later rounds review only the new commits without reopening resolved findings.
 
 Evals for `retro` itself are deferred.
 
