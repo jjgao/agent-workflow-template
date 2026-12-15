@@ -456,7 +456,8 @@ test('the hook timeout in settings.json outlasts the lookup budget', () => {
 
 test('a decision that outlasts its deadline denies, whatever made it slow (#24)', async () => {
   const bash = (command) => ({ tool_name: 'Bash', tool_input: { command }, cwd: '/repo' });
-  // a parsing path that grows with the cube of the input: about 3 s here, past the hook timeout at 10 KB
+  // a parsing path that grows with the cube of the input: about 3 s here, past the hook timeout at 10 KB. The margin
+  // over the 200 ms deadline keeps this from flaking on a slow runner; if that path is made fast, use another slow input.
   const slow = await decideWithDeadline(bash('flock X=/git '.repeat(400) + '; git status'), 200);
   assert.equal(slow?.decision, 'deny');
   assert.match(slow.reason, /couldn't check this command within 0.2 s/);
@@ -464,6 +465,10 @@ test('a decision that outlasts its deadline denies, whatever made it slow (#24)'
   assert.equal(await decideWithDeadline(bash('ls -la'), 10000), null);
   assert.equal((await decideWithDeadline(bash('git push origin main'), 10000))?.decision, 'deny');
   assert.equal(await decideWithDeadline({ tool_name: 'Read', tool_input: {} }, 10000), null);
+  // a worker that exits without answering denies
+  const gone = await decideWithDeadline(0, 10000);
+  assert.equal(gone?.decision, 'deny');
+  assert.match(gone.reason, /worker exited/);
 });
 
 test('a lookup killed by a signal other than the timeout says so', () => {

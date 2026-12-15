@@ -672,17 +672,16 @@ async function main() {
   } catch (err) {
     decision = deny(`guard error, failing closed: ${err.message}`);
   }
-  if (decision) {
-    process.stdout.write(JSON.stringify({
-      hookSpecificOutput: {
-        hookEventName: 'PreToolUse',
-        permissionDecision: decision.decision,
-        permissionDecisionReason: `guard: ${decision.reason}`,
-      },
-    }));
-  }
-  // Don't wait for a worker still blocked in a lookup; each lookup is bounded anyway.
-  process.exit(0);
+  // process.exit still waits for a worker blocked in a lookup, but every lookup ends within LOOKUP_BUDGET_MS of the
+  // worker starting, before the deadline; a worker running JavaScript stops at once. Exit after stdout is flushed.
+  const out = decision ? JSON.stringify({
+    hookSpecificOutput: {
+      hookEventName: 'PreToolUse',
+      permissionDecision: decision.decision,
+      permissionDecisionReason: `guard: ${decision.reason}`,
+    },
+  }) : '';
+  process.stdout.write(out, () => process.exit(0));
 }
 
 if (!isMainThread && workerData?.guardInput) {
