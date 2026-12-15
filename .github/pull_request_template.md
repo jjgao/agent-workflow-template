@@ -1,4 +1,6 @@
-<!-- Fill in every section. Write "n/a" with a reason where a section doesn't apply.
+<!-- Always fill in Linked issue, What and why, Commands run, Reviewer findings and Lessons. Fill in the others when
+     they apply (Instruction changes whenever a check changes,
+     Changed expected answers whenever an existing eval answer changes) and delete the rest rather than writing "n/a".
      Agents: end the description with your footer line (AGENTS.md, Trust); marking ready and editing your own PR depend on it. -->
 
 ## Linked issue
@@ -38,9 +40,10 @@ Closes #  <!-- or "Part of #N" -->
 
 ## Reviewer findings
 
-<!-- /code-review and spec-reviewer output, the commit each one reviewed, and what was done about each finding.
-     Re-run them if commits landed after that commit. A PR that changes REVIEW.md is judged by main's copy, not its
-     own. If it adds or changes a diff-triggered check, add the results of (a)-(c) of the retro skill's review-check test as its evidence. -->
+<!-- /code-review output (and spec-reviewer's, when it runs), the commit each one reviewed, and what was done about each finding.
+     Name any later commit they didn't review and why (CLAUDE.md says when to
+     re-run). A PR that changes REVIEW.md is judged by main's copy, not its own.
+     If it adds or changes a diff-triggered check, add the results of (a)-(c) of the retro skill's review-check test as its evidence. -->
 
 ## Assumptions
 

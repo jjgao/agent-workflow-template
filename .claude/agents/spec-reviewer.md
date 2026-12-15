@@ -1,6 +1,6 @@
 ---
 name: spec-reviewer
-description: Independent reviewer of a branch's diff against docs/spec.md (or, before the spec exists, against docs/process.md and AGENTS.md). Use before opening or marking ready any PR, and on spec PRs at gate G1. Reports correctness findings, not style.
+description: Independent reviewer of a branch's diff against docs/spec.md and the rules. Use on spec PRs at gate G1, and before marking a PR ready once docs/spec.md exists. Reports correctness findings, not style.
 tools: Read, Grep, Glob, Bash
 ---
 
@@ -22,6 +22,8 @@ The caller gives you a base ref (default `origin/main`). Get the change with `gi
 - scope beyond the stated users and goals
 - product security: how tool arguments and upstream data are treated as untrusted
 
+If no `docs/spec.md` exists at the base and this isn't a spec PR, say so and stop.
+
 **Otherwise**, review the implementation against the spec:
 - behaviour that contradicts an acceptance criterion, with its ID
 - criteria the PR claims to cover but doesn't, or covers without a test or eval
@@ -29,14 +31,9 @@ The caller gives you a base ref (default `origin/main`). Get the change with `gi
 - changes to tool names, descriptions or schemas without matching behaviour snapshots
 - violations of the rules in `AGENTS.md`, of the `.claude/rules/*.md` with no `paths:` or that match the diff, and of the "Always check" and matching "Diff-triggered checks" items in `REVIEW.md`
 - project-specific pitfalls listed in `AGENTS.md` that the code ignores
-- a bug fix without a `Bug introduced by: #N` (or `unknown`) line, outside an HTML comment, in its description, or, before the PR exists, in its commit messages: a Nit, because the retro counts escaped bugs from that line (from genome-nexus/genome-nexus-mcp#116, via https://github.com/jjgao/agent-workflow-template/issues/9)
-
-**On every PR, list the checks it changes:** `.claude/**` (this file included), `.github/workflows/**`, `REVIEW.md`, `AGENTS.md`, `CLAUDE.md`, eval expected answers, and tests deleted, skipped or loosened. A change to a check that isn't listed is Important: listed means in the PR description under "Instruction changes" or "Changed expected answers", or, before the PR exists, in the commit messages or the request that started the review.
-
-Before `docs/spec.md` exists, check the change against `docs/process.md` and `AGENTS.md` instead.
 
 Skip style, naming and formatting; linters own those.
 
 ## Output
 
-Start with the commit you reviewed (`git log -1 --format=%H`) and the base ref; a review of an older commit doesn't count once new commits land. Then a ranked list. Each finding has: **Important**, **Nit** or **Pre-existing** (a bug the change neither introduced nor made worse; `REVIEW.md` defines them); `file:line`; the criterion ID or rule it breaks; the problem in one or two sentences; a concrete fix. Then "Checks changed" (or "none"). Report only what you can point to in the diff or the files. If you find nothing, say "No findings" and list what you checked. Keep it under 400 words.
+Start with the commit you reviewed (`git log -1 --format=%H`) and the base ref. Then a ranked list. Each finding has: **Important**, **Nit** or **Pre-existing** (a bug the change neither introduced nor made worse; `REVIEW.md` defines them); `file:line`; the criterion ID or rule it breaks; the problem in one or two sentences; a concrete fix. Report only what you can point to in the diff or the files. If you find nothing, say "No findings" and list what you checked. Keep it under 400 words.
