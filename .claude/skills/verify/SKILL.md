@@ -22,4 +22,4 @@ Verification means running the change, not only its unit tests. If the project h
 4. **Stop** anything you started.
 5. **Report** each command and an excerpt of what you saw, under "Commands run" in the PR (or in your answer, for a session task). Don't report success without them. If a step can't run here (a host the network blocks, a missing key), say which step and why, rather than skipping it silently.
 
-If a step fails, fix the code and run verify again. After three rounds on the same failure, stop and hand back with what you tried.
+If a step fails, fix the code and run verify again. After three rounds on the same failure (a fix and a re-run, pushed or not), stop and hand back as the fix-rounds rule in `AGENTS.md` says.
