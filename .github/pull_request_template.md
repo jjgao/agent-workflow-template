@@ -39,7 +39,7 @@ Closes #  <!-- or "Part of #N" -->
 ## Reviewer findings
 
 <!-- /code-review and spec-reviewer output, the commit each one reviewed, and what was done about each finding.
-     Name any later commit they didn't review and why (re-run only for a fix that changes behaviour, at most twice;
+     Name any later commit they didn't review and why (re-run unless it only changes wording, at most twice per PR;
      CLAUDE.md). A PR that changes REVIEW.md is judged by main's copy, not its own. If it adds or changes a diff-triggered check, add the results of (a)-(c) of the retro skill's review-check test as its evidence. -->
 
 ## Assumptions
