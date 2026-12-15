@@ -120,7 +120,7 @@ This section covers the development workflow. How the product itself handles unt
 3. Implement.
 4. Run `npm run check`, then `verify`.
 5. Run `eval-run`.
-6. Run `/code-review` and `spec-reviewer` on the current commit.
+6. Run `/code-review` and `spec-reviewer` once, on the finished commit; re-run only for a fix that changes behaviour, at most twice (`CLAUDE.md`, https://github.com/jjgao/agent-workflow-template/issues/27).
 7. Open a draft PR with the template's evidence.
 8. Subscribe to PR activity; fix CI failures and act on maintainers' comments (§6).
 9. **Lessons:** fill in the PR's "Lessons" section (`AGENTS.md`).
