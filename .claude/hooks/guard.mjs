@@ -5,8 +5,7 @@
 // commands named through variables ($GH), find -exec, process substitution, git aliases already in config,
 // a command passed as one string to a program other than a shell (script -c, watch, su -c, ssh), a shell or eval
 // run by an unknown wrapper (flock /tmp/l bash -c …), anything run by a package manager (npx bash -c …, npm exec --
-// git push …), a branch or upstream change made through either, or by a program run directly (./switch.sh, make)
-// (https://github.com/jjgao/agent-workflow-template/issues/15),
+// git push …) (https://github.com/jjgao/agent-workflow-template/issues/15),
 // pushes run in another repository (git -C, --git-dir, GIT_DIR, a fresh clone) whose origin is elsewhere,
 // config keys that run a command other than those in PROTECTED_CONFIG (core.pager, credential.helper, ...),
 // edits to .git/config made without git config (shell redirection, or the Write and Edit tools, which this
@@ -191,7 +190,7 @@ const UNSAFE_REF = /[$`{}*\[\]?]/;
 // The only remote an agent may push to. A fork workflow changes this in a reviewed PR.
 const PUSH_REMOTE = 'origin';
 
-function checkGitPush(args, ctx, gitDir) {
+function checkGitPush(args) {
   const positional = [];
   for (let i = 0; i < args.length; i++) {
     const a = args[i];
@@ -204,24 +203,19 @@ function checkGitPush(args, ctx, gitDir) {
     positional.push(a);
   }
   if (positional.length && positional[0] !== PUSH_REMOTE) return deny(`push only to the ${PUSH_REMOTE} remote, not "${positional[0]}"`);
-  // A bare push takes its remote from config, which other commands can set (git fetch --set-upstream <url>), so look it up.
-  if (!positional.length) {
-    const remote = ctx.pushRemote(gitDir, ctx.currentBranch(gitDir));
-    if (remote !== PUSH_REMOTE) return deny(`this branch pushes to "${remote}"; push with git push ${PUSH_REMOTE} claude/*`);
-  }
   if (positional.some((p) => UNSAFE_REF.test(p))) return deny('write the remote and branch literally in git push, so the guard can check them');
+  // A push whose remote or branch comes from config or the current branch can be redirected by an earlier part of the
+  // command (git fetch --set-upstream <url>, git switch main), so the target must be written out.
   const refspecs = positional.slice(1);
-  const implicit = !refspecs.length || refspecs.some((s) => /^(HEAD|@)(:|$)/.test(s));
-  if (implicit && ctx.branchMayChange) {
-    return deny('this command changes directory, branch or upstream before pushing; push with git push origin claude/*');
+  const dstOf = (s) => (s.includes(':') ? s.split(':').pop() : s);
+  if (!refspecs.length || refspecs.some((s) => /^(HEAD|@)$/.test(dstOf(s)))) {
+    return deny(`write the remote and branch out: git push ${PUSH_REMOTE} claude/<branch>`);
   }
-  if (!refspecs.length) refspecs.push(ctx.currentBranch(gitDir) || '');
   let tagPush = false;
   for (const spec of refspecs) {
     if (spec.startsWith('+')) return deny(`force refspec ${spec} is not allowed`);
     if (spec.startsWith(':')) return deny(`deleting a remote branch (${spec}) is not allowed`);
-    let dst = spec.includes(':') ? spec.split(':').pop() : spec;
-    if (dst === 'HEAD' || dst === '@') dst = ctx.currentBranch(gitDir) || dst;
+    let dst = dstOf(spec);
     if (dst.startsWith('refs/tags/')) { tagPush = true; continue; }
     dst = dst.replace(/^refs\/heads\//, '');
     if (PROTECTED_BRANCH.test(dst)) return deny(`pushing to ${dst} is not allowed; open a PR`);
@@ -230,20 +224,23 @@ function checkGitPush(args, ctx, gitDir) {
   return tagPush ? ask('a tag needs a maintainer\'s request for it in the session (AGENTS.md: Never)') : null;
 }
 
-// Config keys an agent must not set: identity, aliases (which can hide a push), push targets (including the
-// ones a bare `git push` reads, which may hold a URL), includes (which can set any of these from a file),
+// Config keys an agent must not set: identity, aliases (which can hide a push), push targets (which may hold
+// a URL), includes (which can set any of these from a file),
 // and the hook, ssh and fsmonitor commands. Other command-running keys are a known gap (header).
 const PROTECTED_CONFIG = /^(user\.|alias\.|include\.path$|includeif\..+\.path$|core\.(hookspath|sshcommand|fsmonitor)$|push\.default$|remote\.pushdefault$|remote\.[^.]+\.(push|mirror|url|pushurl)$|branch\..+\.(remote|pushremote)$|url\.)/i;
+
+// Values that turn a command-running key off (git -c core.fsmonitor= -c core.hooksPath=/dev/null log): allowed.
+const SWITCHED_OFF = /^core\.(fsmonitor=(false)?|hookspath=\/dev\/null)$/i;
 
 function checkGit(args, ctx, env = []) {
   if (env.some((a) => /^GIT_CONFIG/.test(a))) return deny('set git config through files reviewed in a PR, not GIT_CONFIG_* variables');
   let i = 0;
-  let gitDir = ctx.cwd;
   while (i < args.length && args[i].startsWith('-')) {
     const a = args[i];
-    if (a === '-C') { gitDir = args[i + 1]; i += 2; continue; }
+    if (a === '-C') { i += 2; continue; }
     if (a === '-c') {
-      if (PROTECTED_CONFIG.test((args[i + 1] || '').split('=')[0])) return deny(`git -c ${args[i + 1]} is not allowed`);
+      const kv = args[i + 1] || '';
+      if (PROTECTED_CONFIG.test(kv.split('=')[0]) && !SWITCHED_OFF.test(kv)) return deny(`git -c ${kv} is not allowed`);
       i += 2; continue;
     }
     const cfgEnv = a === '--config-env' ? args[i + 1] : a.match(/^--config-env=(.*)$/)?.[1];
@@ -253,12 +250,7 @@ function checkGit(args, ctx, env = []) {
   }
   const sub = args[i];
   const rest = args.slice(i + 1);
-  if (sub === 'push') {
-    // A branch or remote that couldn't be read is unknown, never a default that passes.
-    try { return checkGitPush(rest, ctx, gitDir); } catch (e) {
-      return deny(`couldn't tell where this push goes (${e.message}); push with git push ${PUSH_REMOTE} claude/*`);
-    }
-  }
+  if (sub === 'push') return checkGitPush(rest);
   // Other ways to push that skip checkGitPush's remote, branch and force checks; use git push origin claude/*.
   if (sub === 'send-pack' || sub === 'http-push' || (sub === 'subtree' && rest.includes('push'))) {
     return deny(`git ${sub === 'subtree' ? 'subtree push' : sub} is not allowed; push with git push origin claude/*`);
@@ -466,17 +458,6 @@ function checkSegment(words, ctx, depth) {
   return null;
 }
 
-// Also commands that set a branch's upstream, which a later bare push reads: the hook reads config before any of
-// the command runs, so `git fetch --set-upstream <url> && git push` would pass. git takes option prefixes.
-const setsUpstream = (a, opt) => a.length >= 5 && opt.startsWith(a.split('=')[0]);
-const BRANCH_CHANGERS = (w) => ['cd', 'pushd', 'popd'].includes(w[0])
-  || (w[0] === 'git' && w.some((a) => ['switch', 'worktree', 'symbolic-ref'].includes(a)))
-  || (w[0] === 'git' && w.some((a, i) => a === 'stash' && w[i + 1] === 'branch'))
-  || (w[0] === 'git' && (w.includes('fetch') || w.includes('pull')) && w.some((a) => setsUpstream(a, '--set-upstream')))
-  || (w[0] === 'git' && w.includes('branch') && w.some((a) => /^-[a-zA-Z]*u/.test(a) || setsUpstream(a, '--set-upstream-to')))
-  || (w[0] === 'git' && w.includes('branch') && w.some((a) => /^(-m|-M|--move|-c|-C|--copy)$/.test(a)))
-  || (w[0] === 'git' && w.includes('checkout') && (!w.includes('--') || w.some((a) => /^(-b|-B|--orphan|--detach)$/.test(a))));
-
 // Returns {decision, reason} or null. Deny wins over ask.
 export function decide(command, ctx, depth = 0) {
   let result = null;
@@ -485,23 +466,16 @@ export function decide(command, ctx, depth = 0) {
     if (r?.decision === 'ask' && !result) result = r;
     return false;
   };
-  // Heredoc bodies fed to a shell are commands too. A nested shell (a heredoc here; `bash -c`, `eval`, `source` or a
-  // script passed to a shell in the loop below) may change the branch or upstream for the commands after it, and its
-  // checks don't reach them, so count it as a change.
-  let nested = false;
+  // Heredoc bodies fed to a shell are commands too.
   for (const { opener, body } of stripHeredocs(command).bodies) {
     if (/(^|[|;&(]\s*)(sudo\s+)?(ba|z|da)?sh\b/.test(opener)) {
-      nested = true;
       const r = depth < 4 ? decide(body, ctx, depth + 1) : deny('nesting too deep');
       if (take(r)) return r;
     }
   }
-  let local = { ...ctx, branchMayChange: ctx.branchMayChange || nested };
   for (const words of splitCommands(command)) {
-    const r = checkSegment(words, local, depth);
+    const r = checkSegment(words, ctx, depth);
     if (take(r)) return r;
-    const w = commandWords(dropRedirects(words));
-    if (w.length && (BRANCH_CHANGERS(w) || SHELLS.has(w[0]) || ['eval', 'source', '.'].includes(w[0]))) local = { ...local, branchMayChange: true };
   }
   return result;
 }
@@ -578,16 +552,6 @@ export function defaultContext(cwd, { budgetMs = LOOKUP_BUDGET_MS, exec = execFi
   };
   return {
     cwd,
-    currentBranch: (dir) => run('git', ['-C', dir || cwd, 'rev-parse', '--abbrev-ref', 'HEAD']).trim(),
-    // The remote a bare `git push` would use: branch.<b>.pushRemote, remote.pushDefault, branch.<b>.remote, else origin.
-    // Exit status 1 means the key is unset; any other failure leaves the remote unknown.
-    pushRemote: (dir, branch) => {
-      const get = (key) => {
-        try { return run('git', ['-C', dir || cwd, 'config', '--get', key], { stdio: ['ignore', 'pipe', 'ignore'] }).trim(); }
-        catch (e) { if (e.status === 1) return ''; throw e; }
-      };
-      return get(`branch.${branch}.pushRemote`) || get('remote.pushDefault') || get(`branch.${branch}.remote`) || 'origin';
-    },
     fetchPost: (endpoint) => JSON.parse(run('gh', ['api', endpoint, '--jq', '{body: (.body // ""), login: .user.login}'])),
     // the project's origin, not the hook's cwd, which may be a nested clone of another repository
     originRepo: () => repoFromUrl(run('git', ['-C', process.env.CLAUDE_PROJECT_DIR || cwd, 'remote', 'get-url', PUSH_REMOTE])),
