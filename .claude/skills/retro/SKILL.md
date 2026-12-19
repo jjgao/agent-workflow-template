@@ -27,7 +27,7 @@ For each PR:
 - conversation comments: `gh api "repos/{owner}/{repo}/issues/{n}/comments?per_page=100"`
 - review comments and reviews: `pulls/{n}/comments`, `pulls/{n}/reviews`
 - CI fix rounds: commits after the first one that failed checks (`pulls/{n}/commits`, then `commits/{sha}/check-runs`)
-- review wait: from the latest commit date in `pulls/{n}/commits` to the PR's `merged_at`; not from `ready_for_review`, which is often set just before merging (https://github.com/jjgao/agent-workflow-template/issues/39)
+- review wait (milestone): from the latest `commit.committer.date` in `pulls/{n}/commits?per_page=100` that is before the first maintainer review or conversation comment (the latest commit if there was none) to the PR's `merged_at`; not from `ready_for_review`, which can be set just before merging (https://github.com/jjgao/agent-workflow-template/issues/39)
 
 **Outcomes (milestone)** (https://github.com/jjgao/agent-workflow-template/issues/4). Review comments are opinions; outcomes show what got through. Over the same date range, count:
 - reverts: merged PRs titled `Revert …` (the reverted PR is the `#N` in their title or description), and, for reverts made without a PR, `git log --since=<start> --grep='^Revert' origin/main`; count each revert once
@@ -77,7 +77,7 @@ Once `docs/spec.md` exists, compare what the milestone shipped with its acceptan
   |---|---|
   | Maintainer review comments per PR | |
   | CI fix rounds per PR | |
-  | Review wait, last commit to merge (median, longest) | |
+  | Review wait, finished to merge (median, longest) | |
   | Repeated mistakes (a lesson seen before) | |
   | Eval pass rate | |
   | Reverts and fix-forward PRs | |
