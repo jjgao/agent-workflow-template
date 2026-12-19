@@ -39,7 +39,22 @@ A map of this repo for a new reader, person or agent: which file does what, who 
 
 ## 2. How a piece of work flows
 
-Each step names the file that governs it.
+```mermaid
+flowchart TD
+    T["1 Task<br/>from the session or a ready issue<br/>AGENTS.md"] --> B["2 Branch and draft PR<br/>claude/* branch, PR template"]
+    B --> W["3 Work<br/>AGENTS.md, CLAUDE.md, path-scoped rules"]
+    W --> C["4 Checks<br/>CI, verify skill"]
+    C -- "fail" --> W
+    C -- "pass" --> R["5 Review<br/>/code-review with REVIEW.md, spec-reviewer"]
+    R -- "findings to fix" --> W
+    R --> M{"6 Gate and merge<br/>a maintainer decides<br/>process.md §4"}
+    M -- "changes asked" --> W
+    M -- "merged" --> RT["7 Retro<br/>retro skill"]
+    RT -. "lessons: tests, hooks,<br/>REVIEW.md checks, rules" .-> W
+    G[["Guard, guard.mjs"]] -. "checks every shell command<br/>and GitHub call" .-> W
+```
+
+The diagram is a picture of the list below. Each step names the file that governs it, and where the two differ, the list and the files it names are right.
 
 1. **Task:** a maintainer gives it in the session, or labels an issue `ready`. Who counts and what counts: `AGENTS.md`, How work flows and Trust.
 2. **Branch and draft PR:** a `claude/*` branch and a draft PR filled in from `.github/pull_request_template.md` (`AGENTS.md`, How work flows). The guard (`.claude/hooks/guard.mjs`) limits where pushes go and what reaches GitHub.
