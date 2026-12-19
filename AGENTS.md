@@ -1,8 +1,8 @@
 # <PROJECT NAME>
 
-<!-- TEMPLATE: replace this paragraph with a one-paragraph project overview: what it is, the language and main dependencies, current status. Keep the last two sentences. -->
+<!-- TEMPLATE: replace this paragraph with a one-paragraph project overview: what it is, the language and main dependencies, current status. Keep the last three sentences. -->
 
-<PROJECT OVERVIEW>. How the project is run, and why, is in `docs/process.md`; this file holds the rules every coding agent follows. Tracker: #<N>.
+<PROJECT OVERVIEW>. How the project is run, and why, is in `docs/process.md`; this file holds the rules every coding agent follows. Which file does what, and which one governs each step of the work, is mapped in `docs/overview.md` (https://github.com/jjgao/agent-workflow-template/issues/41). Tracker: #<N>.
 
 ## Commands
 
