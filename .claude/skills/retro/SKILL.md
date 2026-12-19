@@ -94,7 +94,7 @@ Judge the milestone on two signals: **speed**, the median review wait, and **qua
   | **Faster** | keep going | add tests or review checks for the bugs that got through (step 2's replay) |
   | **Slower** | find where work waited: the longest waits, and why | look again at the last instruction PR, and propose reverting it if it caused this |
 
-With no previous entry, record the two numbers as the baseline. If either milestone has fewer than 10 merged PRs, give both numbers but write "too few to tell" instead of a cell: one bug in a handful of PRs swings the rate by tens of points.
+Before acting on "Quality worse", sort the escaped bugs by where they came from. A bug whose `#N` merged in this milestone points at this milestone's work. A bug from an earlier milestone, or `unknown` (ported code, for example), was found now, not made now: count it, but don't blame this milestone's changes for it. If none came from this milestone, treat quality as the same. With no previous entry, record the two numbers as the baseline. If either milestone has fewer than 10 merged PRs, give both numbers but write "too few to tell" instead of a cell: one bug in a handful of PRs swings the rate by tens of points.
 
 ## 7. Act on earned rules (all modes)
 
