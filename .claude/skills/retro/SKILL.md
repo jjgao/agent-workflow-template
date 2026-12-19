@@ -27,7 +27,7 @@ For each PR:
 - conversation comments: `gh api "repos/{owner}/{repo}/issues/{n}/comments?per_page=100"`
 - review comments and reviews: `pulls/{n}/comments`, `pulls/{n}/reviews`
 - CI fix rounds: commits after the first one that failed checks (`pulls/{n}/commits`, then `commits/{sha}/check-runs`)
-- review wait (milestone): from the `commit.committer.date` of the first commit named under "Reviewer findings" in the PR description (`commits/{sha}`), or of the PR's latest commit if none is named, to its `merged_at`; not from comments, which agents also post from a maintainer's account; not from `ready_for_review`, which can be set just before merging (https://github.com/jjgao/agent-workflow-template/issues/39)
+- review wait (milestone): from the `commit.committer.date` of the earliest-dated commit named under "Reviewer findings" in the PR description (`commits/{sha}`), or of the PR's latest commit if none is named, to its `merged_at`; not from comments, which agents also post from a maintainer's account; not from `ready_for_review`, which can be set just before merging (https://github.com/jjgao/agent-workflow-template/issues/39)
 
 **Outcomes (milestone)** (https://github.com/jjgao/agent-workflow-template/issues/4). Review comments are opinions; outcomes show what got through. Over the same date range, count:
 - reverts: merged PRs titled `Revert …` (the reverted PR is the `#N` in their title or description), and, for reverts made without a PR, `git log --since=<start> --grep='^Revert' origin/main`; count each revert once
