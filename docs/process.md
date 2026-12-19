@@ -20,7 +20,7 @@ All of these live in the repo and change only through PRs.
 | Artifact | What it is |
 |---|---|
 | `docs/spec.md` | What and why: users, scope, tools, and **numbered acceptance criteria** in EARS style ("WHEN <trigger> THE <SYSTEM> SHALL <response>"). Kept short. |
-| `docs/plan.md` | How: architecture, milestones, tasks; each task references criterion IDs. Kept short. |
+| `docs/plan.md` | How: architecture, milestones, tasks; each task references criterion IDs; the rollback for each release or deployment (§4). Kept short. |
 | `evals/` | Eval tasks derived from the acceptance criteria, and the harness (§8). |
 | `test/behavior/` | Committed snapshots of the server's tool list and of fixed tool calls on fixtures (§5). |
 | `AGENTS.md` | Rules for any coding agent: commands, workflow, never-list, trust, API gotchas. |
@@ -53,7 +53,7 @@ The rules (ready issues, draft PRs, linked issues, merging) are under "How work 
 | **G1 Spec** | `docs/spec.md`: scope, users, tool contracts, acceptance criteria. The agent proposes wording; maintainers decide. | merging the spec PR |
 | **G2 Evals + plan** | Eval questions and expected answers (domain review matters most here), plus the plan | merging the evals PR |
 | **G3 Each implementation PR** | Intent and behaviour, with the evidence the PR template asks for | merging |
-| **G4 Release or deployment** | Any npm publish or deployment, as the plan sequences them | a maintainer's request in the session |
+| **G4 Release or deployment** | Any npm publish or deployment, as the plan sequences them, with its rollback named in the plan and tried once before the first release (https://github.com/jjgao/agent-workflow-template/issues/39) | a maintainer's request in the session |
 
 Rules for PRs at G3 (evidence before claims, small PRs, listing changed expected answers, instruction changes in their own PR) are in `AGENTS.md`. The reviewers also flag unlisted changes to expected answers (`REVIEW.md`, Always check). Changes to model-facing text the product ships (adapt: e.g. an MCP server's instructions and tool descriptions) count as behaviour changes and get the eval comparison (§8).
 
@@ -167,6 +167,7 @@ Evals for `retro` itself are deferred.
 - **Signals**, recorded as a table in each milestone retro's learnings entry:
   - review comments per PR
   - CI fix rounds per PR
+  - **review wait** *[from "The AI-native SDLC playbook": once agents write the code, review becomes the bottleneck]*: how long finished work waits for a maintainer, median and longest per PR: from the commit the first completion review ran on: the earliest-dated commit the PR names under "Reviewer findings" (`CLAUDE.md`: run once the work is complete), to the merge, or from the last commit if none is named. A fixed start point, so a fix after review doesn't reset the clock and a comment during the work doesn't start it. Not from ready-for-review, which in the template's own repo was often set seconds before merging (https://github.com/jjgao/agent-workflow-template/issues/39)
   - repeated mistakes (a learning hit twice)
   - eval pass rate
   - **outcomes** *[from Hegazy, "Our PRs doubled every 45 days": review comments are subjective, outcomes aren't]*: reverts and fix-forward PRs, PRs closed without merging, and reviewer recall (bugs that reached `main` which review flagged on the PR that introduced them). Bug-fix PRs name that PR so recall can be counted.
@@ -212,4 +213,5 @@ Product questions, such as the package name and whether and where to host it, ar
 - GitHub Spec Kit (github.blog); Kiro specs (kiro.dev); Böckeler, "Exploring SDD tools" (martinfowler.com)
 - Every, "Compound engineering"; ACE (arXiv 2510.04618) on incremental context updates
 - Willison, "The lethal trifecta" and the GitHub MCP exploit write-up
+- Anthropic, "The AI-native SDLC playbook" (claude.com/resources/articles/the-ai-native-sdlc-playbook). Adopted in https://github.com/jjgao/agent-workflow-template/issues/39.
 - Claude blog: Osmani, "The work after you open a PR" and "How the Claude Code team thinks about verification"; Hegazy, "Our PRs doubled every 45 days" (claude.dev/blog); Code Review docs: code.claude.com/docs/en/{code-review-customize, code-review-local, eval-builder}. Adopted in https://github.com/jjgao/agent-workflow-template/issues/4.
