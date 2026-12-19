@@ -167,7 +167,7 @@ Evals for `retro` itself are deferred.
 - **Signals**, recorded as a table in each milestone retro's learnings entry:
   - review comments per PR
   - CI fix rounds per PR
-  - **review wait** *[from "The AI-native SDLC playbook": once agents write the code, review becomes the bottleneck]*: how long finished work waits for a maintainer, median and longest per PR: from the last commit pushed before the first maintainer review or comment (the last commit if there was none) to the merge, so a fix after review doesn't reset the clock. Not from ready-for-review, which in the template's own repo was often set seconds before merging (https://github.com/jjgao/agent-workflow-template/issues/39)
+  - **review wait** *[from "The AI-native SDLC playbook": once agents write the code, review becomes the bottleneck]*: how long finished work waits for a maintainer, median and longest per PR: from the commit the first completion review ran on, which the PR names under "Reviewer findings" (`CLAUDE.md`: run once the work is complete), to the merge, or from the last commit if none is named. A fixed start point, so a fix after review doesn't reset the clock and a comment during the work doesn't start it. Not from ready-for-review, which in the template's own repo was often set seconds before merging (https://github.com/jjgao/agent-workflow-template/issues/39)
   - repeated mistakes (a learning hit twice)
   - eval pass rate
   - **outcomes** *[from Hegazy, "Our PRs doubled every 45 days": review comments are subjective, outcomes aren't]*: reverts and fix-forward PRs, PRs closed without merging, and reviewer recall (bugs that reached `main` which review flagged on the PR that introduced them). Bug-fix PRs name that PR so recall can be counted.
