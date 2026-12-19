@@ -15,7 +15,7 @@ Status: **draft, to be approved at gate G0**; later changes come as PRs. This do
 
 ## 2. Artifacts
 
-All of these live in the repo and change only through PRs.
+All of these live in the repo and change only through PRs. Some arrive later; `docs/overview.md` maps the files that exist now, who reads each and when.
 
 | Artifact | What it is |
 |---|---|
