@@ -31,7 +31,7 @@ For each PR:
 
 **Outcomes (milestone)** (https://github.com/jjgao/agent-workflow-template/issues/4). Review comments are opinions; outcomes show what got through. Over the same date range, count:
 - reverts: merged PRs titled `Revert …` (the reverted PR is the `#N` in their title or description), and, for reverts made without a PR, `git log --since=<start> --grep='^Revert' origin/main`; count each revert once
-- fix-forwards: merged PRs whose description matches `Bug introduced by: #[0-9]+` outside an HTML comment (the template's own comment holds the phrase with a placeholder)
+- fix-forwards: merged PRs whose description has a `Bug introduced by:` line, `#N` or `unknown`, outside an HTML comment (the template's own comment holds the phrase with a placeholder); `unknown` ones count too, since their bugs also reached `main` (https://github.com/jjgao/agent-workflow-template/issues/42)
 - PRs closed without merging: `pulls?state=closed`, `merged_at` null
 
 Bug fixes are labelled only from the PR that added the `Bug introduced by` line to the PR template (#8 here; in a project that adopted the template, the PR that brought that template line in). If the date range starts before that PR, mark the fix-forward count and the reviewer-recall row "partial: counted from #N on". (https://github.com/jjgao/agent-workflow-template/issues/9)
@@ -81,12 +81,20 @@ Once `docs/spec.md` exists, compare what the milestone shipped with its acceptan
   | Repeated mistakes (a lesson seen before) | |
   | Eval pass rate | |
   | Reverts and fix-forward PRs | |
+  | Escaped-bug rate: (reverts + fix-forwards) / merged PRs | |
   | PRs closed without merging | |
   | Reviewer recall (escaped bugs flagged on the PR that introduced them) | x of y (n not replayed) |
   | `AGENTS.md` + `CLAUDE.md` + `@` imports + rules without `paths:`, bytes (lines) | |
   | `REVIEW.md` diff-triggered checks | |
 
-Compare the signals with the previous entry and say in one line whether things improved.
+Judge the milestone on two signals: **speed**, the median review wait, and **quality**, the escaped-bug rate (over the same range as its fix-forward count, if that is partial). Compare each with the previous entry and act on the cell they land in; the other signals are context (https://github.com/jjgao/agent-workflow-template/issues/42):
+
+  | | Quality the same or better | Quality worse |
+  |---|---|---|
+  | **Faster** | keep going | add tests or review checks for the bugs that got through (step 2's replay) |
+  | **Slower** | find where work waited: the longest waits, and why | look again at the instruction PRs of the milestone the bugs came from, and propose reverting one if it caused them |
+
+The rate alone decides "Quality worse". Tracing only says where to look in the "Slower" cell: a known `#N` points at the milestone #N merged in, this one or an earlier one; an `unknown` bug points nowhere, so if no bug traces, revisit no instruction PR and only add the tests or checks. With no previous entry, record the two numbers as the baseline. If either milestone has fewer than 10 merged PRs, give both numbers but write "too few to tell" instead of a cell: one bug in a handful of PRs swings the rate by tens of points.
 
 ## 7. Act on earned rules (all modes)
 

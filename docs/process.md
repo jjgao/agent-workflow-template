@@ -171,6 +171,7 @@ Evals for `retro` itself are deferred.
   - repeated mistakes (a learning hit twice)
   - eval pass rate
   - **outcomes** *[from Hegazy, "Our PRs doubled every 45 days": review comments are subjective, outcomes aren't]*: reverts and fix-forward PRs, PRs closed without merging, and reviewer recall (bugs that reached `main` which review flagged on the PR that introduced them). Bug-fix PRs name that PR so recall can be counted.
+  - **the call** *[from "The path to an AI-native SDLC": one number for speed, one for quality]*: each milestone retro judges on two of these, review wait (median) and the escaped-bug rate, reverts plus fix-forwards over merged PRs, and acts on where they land in a two-by-two table in the `retro` skill; the rest are context. A fix-forward is any PR with a `Bug introduced by:` line, `unknown` included, since those bugs also reached `main` (https://github.com/jjgao/agent-workflow-template/issues/42)
   - `AGENTS.md` + `CLAUDE.md` + `@` imports + rule files without `paths:`, size in bytes (line count as a secondary signal: a paragraph-length bullet is one line), and the number of diff-triggered checks (https://github.com/jjgao/agent-workflow-template/issues/10)
 - **Later:** once about 20 escaped bugs are known, `/eval-builder` can replay them automatically and also measure noise on healthy PRs; it needs a Claude subscription and a full clone.
 
@@ -214,4 +215,5 @@ Product questions, such as the package name and whether and where to host it, ar
 - Every, "Compound engineering"; ACE (arXiv 2510.04618) on incremental context updates
 - Willison, "The lethal trifecta" and the GitHub MCP exploit write-up
 - Anthropic, "The AI-native SDLC playbook" (claude.com/resources/articles/the-ai-native-sdlc-playbook). Adopted in https://github.com/jjgao/agent-workflow-template/issues/39.
+- Anthropic, "The path to an AI-native SDLC: where and how to start" (claude.com/resources/articles/the-path-to-an-ai-native-sdlc-where-and-how-to-start). Adopted in https://github.com/jjgao/agent-workflow-template/issues/42.
 - Claude blog: Osmani, "The work after you open a PR" and "How the Claude Code team thinks about verification"; Hegazy, "Our PRs doubled every 45 days" (claude.dev/blog); Code Review docs: code.claude.com/docs/en/{code-review-customize, code-review-local, eval-builder}. Adopted in https://github.com/jjgao/agent-workflow-template/issues/4.
